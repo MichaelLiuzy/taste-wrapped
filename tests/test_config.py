@@ -8,7 +8,7 @@ VALID = {
     "letterboxd": {"username": "alice_films"},
     "timezone": "America/New_York",
     "language": "en",
-    "roast_level": "savage",
+    "tone": "sharp",
     "visibility": "private",
     "report": {"hour": 8},
 }
@@ -19,13 +19,13 @@ def test_valid_config():
     assert cfg.listenbrainz_user == "alice"
     assert cfg.letterboxd_user == "alice_films"
     assert cfg.tz.key == "America/New_York"
-    assert (cfg.language, cfg.roast_level, cfg.visibility, cfg.report_hour) == ("en", "savage", "private", 8)
+    assert (cfg.language, cfg.tone, cfg.visibility, cfg.report_hour) == ("en", "sharp", "private", 8)
 
 
 def test_defaults():
     cfg = parse_config({"letterboxd": {"username": "bob"}, "timezone": "Asia/Shanghai"})
     assert cfg.listenbrainz_user is None
-    assert (cfg.language, cfg.roast_level, cfg.visibility, cfg.report_hour) == ("zh", "default", "public", 9)
+    assert (cfg.language, cfg.tone, cfg.visibility, cfg.report_hour) == ("zh", "default", "public", 9)
 
 
 def test_all_problems_reported_together():
@@ -74,3 +74,9 @@ def test_cli_check(tmp_path, capsys):
     assert main(["--config", str(path), "check"]) == 0
     assert "config OK" in capsys.readouterr().out
     assert main(["--config", str(tmp_path / "missing.yaml"), "check"]) == 1
+
+
+@pytest.mark.parametrize("old, new", [("gentle", "mild"), ("default", "default"), ("savage", "sharp")])
+def test_legacy_roast_level_still_accepted(old, new):
+    cfg = parse_config({"letterboxd": {"username": "bob"}, "timezone": "Asia/Shanghai", "roast_level": old})
+    assert cfg.tone == new

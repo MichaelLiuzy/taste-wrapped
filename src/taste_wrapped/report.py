@@ -1,4 +1,4 @@
-"""Template roast: turns the stats JSON into reports/YYYY-MM/email.md.
+"""Template report: turns the stats JSON into reports/YYYY-MM/email.md.
 
 No AI yet (that is phase 3). Every number printed here is read from the
 stats dict, so the report can never disagree with data/stats/YYYY-MM.json.
@@ -20,14 +20,14 @@ PERSONAS = {
 
 CLOSERS = {
     "zh": {
-        "gentle": "总之，耳朵和眼睛都辛苦了，下个月继续。",
+        "mild": "总之，耳朵和眼睛都辛苦了，下个月继续。",
         "default": "以上数据仅供参考，你的品味不构成任何投资建议。",
-        "savage": "看了这么多听了这么多，品味还是原地踏步，下个月见。",
+        "sharp": "以上是本月总结。数据不会说谎，只是有时候说得比较直接。",
     },
     "en": {
-        "gentle": "Your ears and eyes worked hard this month. See you next month.",
+        "mild": "Your ears and eyes worked hard this month. See you next month.",
         "default": "Past consumption is no guarantee of future taste.",
-        "savage": "All that watching and listening and your taste hasn't moved an inch. See you next month.",
+        "sharp": "That's the month. The data doesn't lie; it just doesn't soften things either.",
     },
 }
 
@@ -61,8 +61,8 @@ def _music_roasts(s: dict[str, Any], zh: bool) -> list[str]:
         out.append(f"{_pct(share)} 的播放都给了 {top['name']}，建议直接办张年卡。" if zh
                    else f"{_pct(share)} of your plays went to {top['name']}. Just get a season pass.")
     elif s["distinct_artists"] >= 50:
-        out.append(f"听了 {s['distinct_artists']} 位艺人，雨露均沾，就是没一个走心的。" if zh
-                   else f"{s['distinct_artists']} different artists. Spreading yourself thin, no one gets your heart.")
+        out.append(f"听了 {s['distinct_artists']} 位艺人，雨露均沾，每位都只分到一点点。" if zh
+                   else f"{s['distinct_artists']} different artists. Everyone got a little; nobody got much.")
     night = s["time_of_day"]["late_night"]
     if night / total >= 0.2:
         out.append(f"{_pct(night / total)} 的歌是在凌晨 0 到 6 点放的，你的睡眠还好吗？" if zh
@@ -135,8 +135,8 @@ def _film_roasts(s: dict[str, Any], zh: bool) -> list[str]:
     if persona == "generous":
         out.append(f"平均给 {avg:g} 星，你是来做慈善的吧。" if zh else f"An average of {avg:g} stars. Is this a charity?")
     elif persona == "harsh":
-        out.append(f"平均只给 {avg:g} 星，导演们看到你的账号会绕路走。" if zh
-                   else f"An average of {avg:g} stars. Directors cross the street when they see you.")
+        out.append(f"平均只给 {avg:g} 星，在你这里拿高分，比拿奖还难。" if zh
+                   else f"An average of {avg:g} stars. Getting a high score from you is harder than winning an award.")
     elif persona == "polarized":
         out.append("打分不是神作就是烂片，你的情绪没有中间档。" if zh else "Every film is either a masterpiece or garbage. No middle gear.")
     elif persona == "moderate":
@@ -199,12 +199,14 @@ def _films_section(s: dict[str, Any], lang: str) -> list[str]:
 
 # --- whole email --------------------------------------------------------
 
-def render_email(s: dict[str, Any], language: str, roast_level: str) -> str:
+def render_email(s: dict[str, Any], language: str, tone: str) -> str:
     zh = language == "zh"
     month = s["month"]
     music, films = s.get("music"), s.get("films")
     y, m = month.split("-")
-    lines = [f"# {y} 年 {int(m)} 月影音报告" if zh else f"# Your {month} in music and film", ""]
+    what = "和".join(w for w, on in (("听歌", music is not None), ("观影", films is not None)) if on)
+    lines = [f"# {y} 年 {int(m)} 月影音报告" if zh else f"# Your {month} in music and film", "",
+             f"以下是你 {int(m)} 月的{what}总结。" if zh else "Here is your summary for the month.", ""]
 
     roasts: list[str] = []
     if s.get("thin"):
@@ -216,8 +218,8 @@ def render_email(s: dict[str, Any], language: str, roast_level: str) -> str:
         if films:
             bits.append(f"{n_f} 部片" if zh else f"{n_f} films")
         what = ("、" if zh else " and ").join(bits)
-        lines += [(f"这是一个稀薄月：整个月只有 {what}。数据太少，毒舌也没处下嘴。" if zh
-                   else f"A thin month: just {what} all month. Not much to roast."), ""]
+        lines += [(f"这是一个稀薄月：整个月只有 {what}。数据太少，总结起来也很快。" if zh
+                   else f"A thin month: just {what} all month. Not much to go on."), ""]
         roasts.append("是闭关修炼去了，还是忘了开同步？下个月请多给点素材。" if zh
                       else "Were you on a retreat, or did the sync break? Give me more material next month.")
 
@@ -229,11 +231,11 @@ def render_email(s: dict[str, Any], language: str, roast_level: str) -> str:
         roasts += _film_roasts(films, zh)
 
     if roasts:
-        lines += ["## 毒舌时间" if zh else "## Roast", ""]
+        lines += ["## 几点观察" if zh else "## A few observations", ""]
         lines += [f"- {r}" for r in roasts]
         lines.append("")
 
-    lines += [CLOSERS[language][roast_level], ""]
+    lines += [CLOSERS[language][tone], ""]
     notes = []
     if music is not None:
         notes.append("听歌时长按每首歌的实际长度估算，缺长度的按 3.5 分钟算；Spotify 同步到 ListenBrainz 偶尔会漏记。" if zh

@@ -20,9 +20,9 @@ timezone: Asia/Shanghai
 # 月报语言：zh（中文）或 en（英文）。你的 Claude 写月报时照这个来。
 language: zh
 
-# 毒舌等级：gentle（温和）、default（幽默解构，默认）、savage（刻薄）。
-# 也可以随时跟 Claude 说「这个月刻薄一点」，只影响那一次。
-roast_level: default
+# 语气：mild（温和）、default（平淡总结里藏着观察，默认）、sharp（犀利）。
+# 也可以随时跟 Claude 说「这个月犀利一点」，只影响那一次。
+tone: default
 
 # 仓库是公开还是私有：public 或 private。决定幻灯片部署到哪里；
 # 私有仓库需要在 Claude 里连接 GitHub，Claude 才读得到数据。

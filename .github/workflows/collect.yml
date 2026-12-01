@@ -18,7 +18,7 @@ concurrency:
 
 env:
   # Version of the taste-wrapped package to install (a tag of the template repo).
-  TASTE_WRAPPED_REF: v0.2.0
+  TASTE_WRAPPED_REF: v0.3.0
 
 jobs:
   collect:

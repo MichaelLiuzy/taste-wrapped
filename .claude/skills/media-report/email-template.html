@@ -1,0 +1,24 @@
+<!--
+  月报邮件的 HTML 骨架。填法：
+  - {{TITLE}}：月报标题，比如「2026 年 11 月影音报告」
+  - {{TAGLINE}}：本月称号那一句
+  - {{SECTIONS}}：各部分，每部分用下面「一个部分」的写法，按顺序拼起来
+  - {{FOOTER}}：facts.md「数据说明」里的几句话，合成一段
+  只用这里已有的内联样式（邮箱会丢掉 <style> 和外部样式），不要加图片和脚本。
+  这段注释不要放进邮件。
+
+  一个部分：
+  <h2 style="margin:28px 0 10px;font-size:18px;line-height:1.4;color:#111111;">🎧 听歌</h2>
+  <p style="margin:0 0 12px;font-size:15px;line-height:1.75;color:#222222;">一段正文，<strong style="color:#111111;">重点数字</strong>可以加粗。</p>
+  <ul style="margin:0 0 12px;padding-left:20px;font-size:15px;line-height:1.75;color:#222222;">
+    <li style="margin:0 0 4px;">列表项</li>
+  </ul>
+-->
+<div style="background:#f4f1ec;padding:24px 12px;font-family:-apple-system,BlinkMacSystemFont,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
+  <div style="max-width:600px;margin:0 auto;background:#ffffff;border-radius:12px;padding:32px 28px;">
+    <h1 style="margin:0 0 8px;font-size:24px;line-height:1.35;color:#111111;">{{TITLE}}</h1>
+    <p style="margin:0 0 8px;padding:12px 16px;background:#fff4e5;border-left:4px solid #ff7a1a;border-radius:6px;font-size:16px;line-height:1.6;color:#4a2b0f;">{{TAGLINE}}</p>
+    {{SECTIONS}}
+    <p style="margin:32px 0 0;padding-top:16px;border-top:1px solid #eeeeee;font-size:12px;line-height:1.6;color:#888888;">{{FOOTER}}</p>
+  </div>
+</div>
