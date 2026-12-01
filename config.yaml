@@ -1,0 +1,28 @@
+# taste-wrapped 配置文件：这是你唯一需要改的文件。
+# 改完提交后，配置检查会自动运行，结果回复在 Issue 里。
+
+# 听歌记录：ListenBrainz 用户名（需先在 ListenBrainz 里连接 Spotify）。
+# 不用的话留空。
+listenbrainz:
+  username: ""
+
+# 观影记录：Letterboxd 用户名（主页需设为公开）。不用的话留空。
+letterboxd:
+  username: ""
+
+# 你的时区，决定月份怎么切分、报告几点发。
+# 写法见 https://en.wikipedia.org/wiki/List_of_tz_database_time_zones
+timezone: Asia/Shanghai
+
+# 报告语言：zh（中文）或 en（英文）
+language: zh
+
+# 毒舌等级：gentle（温和）、default（幽默解构，默认）、savage（刻薄）
+roast_level: default
+
+# 仓库是公开还是私有，决定幻灯片部署到哪里：public 或 private
+visibility: public
+
+report:
+  # 每月 1 号当地几点发报告（0 到 23）。GitHub 定时任务可能延迟几十分钟。
+  hour: 9

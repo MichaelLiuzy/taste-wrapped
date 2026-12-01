@@ -1,0 +1,26 @@
+[build-system]
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
+
+[project]
+name = "taste-wrapped"
+version = "0.1.0"
+description = "A monthly roast of what you listened to and watched."
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.11"
+dependencies = [
+    "PyYAML>=6.0",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0"]
+
+[project.scripts]
+taste-wrapped = "taste_wrapped.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/taste_wrapped"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
