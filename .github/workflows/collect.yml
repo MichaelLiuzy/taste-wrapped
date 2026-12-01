@@ -1,0 +1,52 @@
+# Daily fetch: new listens go into data/listens/YYYY-MM.jsonl, new Letterboxd
+# diary entries into data/films/YYYY-MM.jsonl (the feed only holds ~50, so
+# daily runs keep them all), TMDB details into data/tmdb/ when a key is set.
+# Commits only when something new arrived.
+name: collect
+
+on:
+  schedule:
+    - cron: "41 6 * * *"   # once a day, off the hour; GitHub may run it late
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: data-writer        # shared with report.yml so pushes never race
+  cancel-in-progress: false
+
+env:
+  # Version of the taste-wrapped package to install (a tag of the template repo).
+  TASTE_WRAPPED_REF: v0.2.0
+
+jobs:
+  collect:
+    # Never run in the template repository itself: it holds no one's data.
+    if: github.repository != 'MichaelLiuzy/taste-wrapped'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install taste-wrapped
+        run: pip install "taste-wrapped @ git+https://github.com/MichaelLiuzy/taste-wrapped@${TASTE_WRAPPED_REF}"
+      - name: Fetch new records
+        env:
+          TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}   # optional: film genres, directors, runtime
+        run: taste-wrapped collect
+      - name: Commit if anything is new
+        if: ${{ !cancelled() }}   # keep what one source fetched even if the other failed
+        run: |
+          git add data
+          if git diff --cached --quiet; then
+            echo "Nothing new."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git commit -m "collect: $(date -u +%Y-%m-%d)"
+          git pull --rebase
+          git push
