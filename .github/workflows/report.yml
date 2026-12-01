@@ -1,6 +1,13 @@
 # Monthly report: fetch once more, compute last month's stats, write the
-# template roast and open an Issue that @-mentions the repository owner,
-# which makes GitHub email them.
+# template roast, open an Issue that @-mentions the repository owner, and
+# email the report through Resend when the RESEND_API_KEY secret is set.
+#
+# Email setup (recommended: GitHub's own Issue emails can be unreliable):
+#   gh secret set RESEND_API_KEY   # from resend.com > API Keys
+#   gh secret set EMAIL_TO         # your address; without your own domain,
+#                                  # Resend only delivers to the address you
+#                                  # signed up with
+#   gh secret set EMAIL_FROM       # optional, e.g. "Report <me@my.domain>"
 #
 # GitHub cron only knows UTC, so this wakes hourly around the turn of the
 # month and `taste-wrapped due` decides, in your config.yaml time zone,
@@ -26,7 +33,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  TASTE_WRAPPED_REF: v0.2.0
+  TASTE_WRAPPED_REF: v0.2.1
 
 jobs:
   report:
@@ -81,6 +88,7 @@ jobs:
           fi
 
       - name: Open the Issue
+        id: issue
         if: steps.when.outputs.month != ''
         env:
           GH_TOKEN: ${{ github.token }}
@@ -92,4 +100,14 @@ jobs:
             echo
             cat "reports/$MONTH/email.md"
           } > issue.md
-          gh issue create --title "🎧 $MONTH 月报" --body-file issue.md
+          url="$(gh issue create --title "🎧 $MONTH 月报" --body-file issue.md)"
+          echo "$url"
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+
+      - name: Email the report
+        if: steps.when.outputs.month != '' && !cancelled()
+        env:
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          EMAIL_TO: ${{ secrets.EMAIL_TO }}
+          EMAIL_FROM: ${{ secrets.EMAIL_FROM }}
+        run: taste-wrapped email --month "${{ steps.when.outputs.month }}" --link "${{ steps.issue.outputs.url }}"

@@ -18,6 +18,7 @@ from taste_wrapped import __version__
 from taste_wrapped.config import Config, ConfigError, load_config
 from taste_wrapped import tmdb
 from taste_wrapped.letterboxd import LetterboxdError, fetch_diary
+from taste_wrapped import mailer
 from taste_wrapped.listenbrainz import ListenBrainzError, fetch_range
 from taste_wrapped.months import Month, now_utc
 from taste_wrapped.report import render_email
@@ -142,6 +143,35 @@ def _report(args: argparse.Namespace) -> int:
     return 0
 
 
+def _email(args: argparse.Namespace) -> int:
+    """Email reports/YYYY-MM/email.md through Resend (RESEND_API_KEY, EMAIL_TO, EMAIL_FROM)."""
+    cfg = _load(args)
+    if cfg is None:
+        return 1
+    root, month = Path(args.root), _target_month(args, cfg)
+    key = os.environ.get("RESEND_API_KEY", "").strip()
+    if not key:
+        print("RESEND_API_KEY is not set, skipping email")
+        return 0
+    path = report_dir(root, month) / "email.md"
+    if not path.is_file():
+        print(f"{path} not found: run `taste-wrapped report` first", file=sys.stderr)
+        return 1
+    body = path.read_text(encoding="utf-8")
+    if args.link:
+        body += ("\n回复指令和讨论：" if cfg.language == "zh" else "\nReply and commands: ") + f"[{args.link}]({args.link})\n"
+    to = [a.strip() for a in os.environ.get("EMAIL_TO", "").split(",") if a.strip()]
+    subject = f"🎧 {month} 影音月报" if cfg.language == "zh" else f"🎧 Your {month} report"
+    sender = os.environ.get("EMAIL_FROM", "").strip() or mailer.DEFAULT_FROM
+    try:
+        msg_id = mailer.send(key, to, subject, body, sender=sender)
+    except mailer.MailError as exc:
+        print(f"Email: {exc}", file=sys.stderr)
+        return 1
+    print(f"Email sent ({msg_id})")
+    return 0
+
+
 def _due(args: argparse.Namespace) -> int:
     """Print last month (YYYY-MM) if its report should go out now, else print nothing.
 
@@ -187,6 +217,11 @@ def build_parser() -> argparse.ArgumentParser:
         p = sub.add_parser(name, help=f"{text} (default: last month)")
         p.add_argument("--month", help="YYYY-MM (default: last month in your time zone)")
         p.set_defaults(func=func)
+
+    p = sub.add_parser("email", help="email reports/YYYY-MM/email.md via Resend, if RESEND_API_KEY is set (default: last month)")
+    p.add_argument("--month", help="YYYY-MM (default: last month in your time zone)")
+    p.add_argument("--link", help="URL to add at the end, e.g. the report Issue")
+    p.set_defaults(func=_email)
 
     p = sub.add_parser("due", help="print last month if its report is due now")
     p.add_argument("--force", action="store_true", help="print last month even if not due (manual runs)")
