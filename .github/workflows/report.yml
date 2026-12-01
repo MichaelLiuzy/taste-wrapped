@@ -1,0 +1,92 @@
+# Monthly report: fetch once more, compute last month's stats, write the
+# template roast and open an Issue that @-mentions the repository owner,
+# which makes GitHub email them.
+#
+# GitHub cron only knows UTC, so this wakes hourly around the turn of the
+# month and `taste-wrapped due` decides, in your config.yaml time zone,
+# whether it is report.hour on the 1st yet. Manual runs always go ahead.
+name: report
+
+on:
+  schedule:
+    - cron: "23 * 28-31,1-2 * *"
+  workflow_dispatch:
+    inputs:
+      month:
+        description: "Month to report, YYYY-MM (empty = last month)"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+  issues: write
+
+concurrency:
+  group: data-writer
+  cancel-in-progress: false
+
+env:
+  TASTE_WRAPPED_REF: v0.2.0
+
+jobs:
+  report:
+    # Never run in the template repository itself: it holds no one's data.
+    if: github.repository != 'MichaelLiuzy/taste-wrapped'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install taste-wrapped
+        run: pip install "taste-wrapped @ git+https://github.com/MichaelLiuzy/taste-wrapped@${TASTE_WRAPPED_REF}"
+
+      - name: Decide the month
+        id: when
+        env:
+          INPUT_MONTH: ${{ inputs.month }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
+            month="${INPUT_MONTH:-$(taste-wrapped due --force)}"
+          else
+            month="$(taste-wrapped due)"
+          fi
+          echo "month=$month" >> "$GITHUB_OUTPUT"
+          if [ -n "$month" ]; then echo "Reporting $month"; else echo "Not due yet."; fi
+
+      - name: Fetch once more
+        if: steps.when.outputs.month != ''
+        run: taste-wrapped collect --month "${{ steps.when.outputs.month }}"
+
+      - name: Write stats and report
+        if: steps.when.outputs.month != ''
+        run: taste-wrapped report --month "${{ steps.when.outputs.month }}"
+
+      - name: Commit
+        if: steps.when.outputs.month != ''
+        env:
+          MONTH: ${{ steps.when.outputs.month }}
+        run: |
+          git add data reports
+          if ! git diff --cached --quiet; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+            git commit -m "report: $MONTH"
+            git pull --rebase
+            git push
+          fi
+
+      - name: Open the Issue
+        if: steps.when.outputs.month != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MONTH: ${{ steps.when.outputs.month }}
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          {
+            echo "@$OWNER 你的 $MONTH 月报到了 / your $MONTH report is here."
+            echo
+            cat "reports/$MONTH/email.md"
+          } > issue.md
+          gh issue create --title "🎧 $MONTH 月报" --body-file issue.md

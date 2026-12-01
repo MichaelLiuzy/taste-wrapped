@@ -74,8 +74,3 @@ def test_cli_check(tmp_path, capsys):
     assert main(["--config", str(path), "check"]) == 0
     assert "config OK" in capsys.readouterr().out
     assert main(["--config", str(tmp_path / "missing.yaml"), "check"]) == 1
-
-
-def test_cli_planned_commands(capsys):
-    assert main(["collect"]) == 2
-    assert "not implemented yet" in capsys.readouterr().err
