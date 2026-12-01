@@ -17,6 +17,7 @@ from pathlib import Path
 from taste_wrapped import __version__
 from taste_wrapped.config import Config, ConfigError, load_config
 from taste_wrapped import tmdb
+from taste_wrapped.facts import render_facts
 from taste_wrapped.letterboxd import LetterboxdError, fetch_diary
 from taste_wrapped.listenbrainz import ListenBrainzError, fetch_range
 from taste_wrapped.months import Month, now_utc
@@ -46,7 +47,7 @@ def _check(args: argparse.Namespace) -> int:
         return 1
     sources = [name for name, user in (("ListenBrainz", cfg.listenbrainz_user), ("Letterboxd", cfg.letterboxd_user)) if user]
     print(f"config OK: sources={', '.join(sources)}, timezone={cfg.timezone}, "
-          f"language={cfg.language}, roast_level={cfg.roast_level}, report at {cfg.report_hour:02d}:00")
+          f"language={cfg.language}, tone={cfg.tone}, report at {cfg.report_hour:02d}:00")
     return 0
 
 
@@ -135,10 +136,13 @@ def _report(args: argparse.Namespace) -> int:
     root, month = Path(args.root), _target_month(args, cfg)
     stats = _month_stats(root, month, cfg)
     write_json(stats_path(root, month), stats)
-    out = report_dir(root, month) / "email.md"
-    out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(render_email(stats, cfg.language, cfg.roast_level), encoding="utf-8")
-    print(out)
+    folder = report_dir(root, month)
+    folder.mkdir(parents=True, exist_ok=True)
+    # facts.md is what the user's Claude reads to write the roast; email.md is
+    # the template report kept as a fallback.
+    (folder / "facts.md").write_text(render_facts(stats, cfg.language), encoding="utf-8")
+    (folder / "email.md").write_text(render_email(stats, cfg.language, cfg.tone), encoding="utf-8")
+    print(folder)
     return 0
 
 
@@ -146,9 +150,9 @@ def _due(args: argparse.Namespace) -> int:
     """Print last month (YYYY-MM) if its report should go out now, else print nothing.
 
     report.yml runs hourly around the turn of the month; this decides, in the
-    user's own time zone, whether the moment has come. A report already on
-    file is never sent twice, and a run delayed by GitHub still goes out
-    within CATCH_UP_DAYS.
+    user's own time zone, whether the moment has come. A month already on
+    file is never computed twice by the schedule, and a run delayed by GitHub
+    still happens within CATCH_UP_DAYS.
     """
     cfg = _load(args)
     if cfg is None:
@@ -160,7 +164,7 @@ def _due(args: argparse.Namespace) -> int:
         print(target)
         return 0
     send_at = this_month.start(cfg.tz) + timedelta(hours=cfg.report_hour)
-    already = (report_dir(Path(args.root), target) / "email.md").exists()
+    already = (report_dir(Path(args.root), target) / "facts.md").exists()
     if send_at <= local < this_month.start(cfg.tz) + timedelta(days=CATCH_UP_DAYS) and not already:
         print(target)
     return 0
@@ -182,7 +186,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     for name, func, text in (
         ("stats", _stats, "compute data/stats/YYYY-MM.json"),
-        ("report", _report, "write data/stats/YYYY-MM.json and reports/YYYY-MM/email.md"),
+        ("report", _report, "write data/stats/YYYY-MM.json, reports/YYYY-MM/facts.md and email.md"),
     ):
         p = sub.add_parser(name, help=f"{text} (default: last month)")
         p.add_argument("--month", help="YYYY-MM (default: last month in your time zone)")

@@ -141,7 +141,7 @@ def test_report_quotes_only_stats_numbers(lang):
     assert "Hit" in text and "Star" in text and "2026-11-03" in text
     assert "67%" in text  # 4 of 6 plays after midnight
     empty = render_email({"month": "2026-11", "music": compute([], SH, Month(2026, 11), None), "films": None, "thin": True},
-                         lang, "savage")
+                         lang, "sharp")
     assert "ListenBrainz" in empty
 
 
@@ -186,7 +186,7 @@ def test_cli_due(repo, capsys, now, expected):
 
 def test_cli_due_not_twice_and_force(repo, capsys):
     (repo / "reports/2026-11").mkdir(parents=True)
-    (repo / "reports/2026-11/email.md").write_text("done", encoding="utf-8")
+    (repo / "reports/2026-11/facts.md").write_text("done", encoding="utf-8")
     cli.main(["--root", str(repo), "--now", "2026-12-01T02:00:00+00:00", "due"])
     assert capsys.readouterr().out.strip() == ""
     cli.main(["--root", str(repo), "--now", "2026-12-01T02:00:00+00:00", "due", "--force"])

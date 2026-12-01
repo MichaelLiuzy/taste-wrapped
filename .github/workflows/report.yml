@@ -1,6 +1,9 @@
-# Monthly report: fetch once more, compute last month's stats, write the
-# template roast and open an Issue that @-mentions the repository owner,
-# which makes GitHub email them.
+# Monthly stats: fetch once more, compute last month's numbers and commit
+#   data/stats/YYYY-MM.json   all statistics
+#   reports/YYYY-MM/facts.md  the fact sheet your Claude writes the roast from
+#   reports/YYYY-MM/email.md  a template report, kept as a fallback
+# Nothing is sent from here: your own Claude's monthly scheduled task reads
+# these files, writes the roast, emails it with Gmail and saves roast.md.
 #
 # GitHub cron only knows UTC, so this wakes hourly around the turn of the
 # month and `taste-wrapped due` decides, in your config.yaml time zone,
@@ -19,14 +22,13 @@ on:
 
 permissions:
   contents: write
-  issues: write
 
 concurrency:
   group: data-writer
   cancel-in-progress: false
 
 env:
-  TASTE_WRAPPED_REF: v0.2.0
+  TASTE_WRAPPED_REF: v0.3.0
 
 jobs:
   report:
@@ -62,7 +64,7 @@ jobs:
           TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
         run: taste-wrapped collect --month "${{ steps.when.outputs.month }}"
 
-      - name: Write stats and report
+      - name: Write stats, fact sheet and template report
         if: steps.when.outputs.month != ''
         run: taste-wrapped report --month "${{ steps.when.outputs.month }}"
 
@@ -75,21 +77,8 @@ jobs:
           if ! git diff --cached --quiet; then
             git config user.name "github-actions[bot]"
             git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
-            git commit -m "report: $MONTH"
+            git commit -m "stats: $MONTH"
             git pull --rebase
             git push
           fi
 
-      - name: Open the Issue
-        if: steps.when.outputs.month != ''
-        env:
-          GH_TOKEN: ${{ github.token }}
-          MONTH: ${{ steps.when.outputs.month }}
-          OWNER: ${{ github.repository_owner }}
-        run: |
-          {
-            echo "@$OWNER 你的 $MONTH 月报到了 / your $MONTH report is here."
-            echo
-            cat "reports/$MONTH/email.md"
-          } > issue.md
-          gh issue create --title "🎧 $MONTH 月报" --body-file issue.md

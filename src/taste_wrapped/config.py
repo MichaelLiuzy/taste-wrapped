@@ -14,7 +14,9 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 import yaml
 
 LANGUAGES = ("zh", "en")
-ROAST_LEVELS = ("gentle", "default", "savage")
+TONES = ("mild", "default", "sharp")
+# Earlier names, still accepted: `roast_level: gentle|default|savage`.
+LEGACY_TONES = {"gentle": "mild", "savage": "sharp"}
 VISIBILITIES = ("public", "private")
 
 
@@ -32,7 +34,7 @@ class Config:
     letterboxd_user: str | None
     timezone: str
     language: str
-    roast_level: str
+    tone: str
     visibility: str
     report_hour: int
 
@@ -93,7 +95,11 @@ def parse_config(raw: Any) -> Config:
             timezone = "UTC"
 
     language = _choice(raw, "language", LANGUAGES, "zh", problems)
-    roast_level = _choice(raw, "roast_level", ROAST_LEVELS, "default", problems)
+    if "tone" not in raw and "roast_level" in raw:
+        tone_raw = {"tone": LEGACY_TONES.get(raw["roast_level"], raw["roast_level"])}
+    else:
+        tone_raw = raw
+    tone = _choice(tone_raw, "tone", TONES, "default", problems)
     visibility = _choice(raw, "visibility", VISIBILITIES, "public", problems)
 
     report = _section(raw, "report", problems)
@@ -110,7 +116,7 @@ def parse_config(raw: Any) -> Config:
         letterboxd_user=lbxd_user,
         timezone=timezone,
         language=language,
-        roast_level=roast_level,
+        tone=tone,
         visibility=visibility,
         report_hour=report_hour,
     )
