@@ -4,7 +4,7 @@ A monthly roast of what you listened to and watched.
 
 每月 1 号，你自己的 Claude 把你上个月听的歌和看的片写成一份月报：看起来是平淡的总结，读起来处处是观察。
 
-> 开发中。阶段 0 到 4 已完成：每天抓 ListenBrainz 听歌记录和 Letterboxd 观影日记，每月 1 号算好统计和事实清单；你的 Claude 每月定时写月报、用 Gmail 发出、存回仓库。
+> 开发中。阶段 0 到 5 已完成：每天抓 ListenBrainz 听歌记录和 Letterboxd 观影日记，每月 1 号算好统计和事实清单；你的 Claude 每月定时写月报、用 Gmail 发出、存回仓库；每月还有一份手机上能上下滑动的幻灯片，链接附在邮件里。
 
 ## 怎么分工
 
@@ -14,6 +14,7 @@ A monthly roast of what you listened to and watched.
 | --- | --- | --- | --- |
 | 每日抓取 `collect.yml` | GitHub Actions | 每天一次 | 抓新记录，去重后追加进当月文件；有新数据才提交 |
 | 月度统计 `report.yml` | GitHub Actions | 每月 1 号早上（按你的时区） | 补抓一次，算好上月统计，写模板版报告，提交到仓库 |
+| 幻灯片 `pages.yml` | GitHub Actions | 统计算好后、月报存回仓库后 | 用统计和月报生成手机幻灯片，部署到 Pages |
 | 每月写报告 | 你自己的 Claude（定时任务） | 每月 1 号，统计之后 | 读事实清单和写作风格，写月报，用你连好的 Gmail 发给你，把月报存回仓库 |
 | 重写、调语气、问数据 | 你自己的 Claude（随时对话） | 你想改的时候 | 比如「把 11 月重写一遍，犀利一点」 |
 
@@ -32,13 +33,13 @@ A monthly roast of what you listened to and watched.
 - 你的 Claude 每月定时任务按 `.claude/skills/media-report/SKILL.md` 的「每月写报告」流程：读 `facts.md`、`persona.md`、`config.yaml`，写月报，逐条核对数字，用 Gmail 发给你，存成 `reports/YYYY-MM/roast.md`。有 `facts.md` 但没有 `roast.md` 的月份会被补发。
 - `persona.md` 是写作风格：平淡地总结，让数据自己说话，不用攻击性语言。想换风格就改它，或者跟 Claude 说。
 - 数据太少的月份（听歌少于 30 次且观影少于 3 部）算「稀薄月」，月报写短一点。
-- 两个工作流从本仓库的标签安装核心包（`TASTE_WRAPPED_REF`），在模板仓库本身不运行。
+- `pages.yml` 把每个月做成一页页竖屏幻灯片（`taste-wrapped slides`）：封面、听歌总览、Top 5 艺人和歌曲、单曲循环、一天里的时段、新艺人、观影总览、评分分布、最高分和最低分、年代分布、月报文字和小结。数字来自统计文件，文字来自 `roast.md`（还没写时只放数据页）。公开仓库部署到 GitHub Pages（Settings → Pages → Source 选 GitHub Actions）；私有仓库部署到 Cloudflare Pages，需要仓库 Secrets `CLOUDFLARE_API_TOKEN` 和 `CLOUDFLARE_ACCOUNT_ID`。加一个 Secret `SLIDES_PASSWORD` 就会把所有页面加密，输对密码才能看。把网址填进 `config.yaml` 的 `slides.url`，Claude 发信时会附上当月链接。
+- 工作流从本仓库的标签安装核心包（`TASTE_WRAPPED_REF`），在模板仓库本身不运行。
 
 ## 接下来
 
-1. **阶段 5**：竖屏幻灯片，部署到 Pages，链接附在月报邮件里。
-2. **阶段 6**：配置向导（建仓库、连 Gmail、建定时任务、试运行）、`AGENTS.md`、配置检查。
-3. **阶段 7**：发 PyPI、演示报告、完整 README 和教程。
+1. **阶段 6**：配置向导（建仓库、连 Gmail、建定时任务、试运行）、`AGENTS.md`、配置检查。
+2. **阶段 7**：发 PyPI、演示报告、完整 README 和教程。
 
 ## 本地开发
 
@@ -47,6 +48,7 @@ pip install -e '.[dev]'
 taste-wrapped check                       # 检查 config.yaml
 taste-wrapped collect                     # 抓听歌记录和观影日记
 taste-wrapped report --month 2026-11      # 写统计、事实清单和模板版报告
+taste-wrapped slides --out _site          # 生成幻灯片（设了 SLIDES_PASSWORD 就加密）
 pytest
 ```
 

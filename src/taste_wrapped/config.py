@@ -37,6 +37,7 @@ class Config:
     tone: str
     visibility: str
     report_hour: int
+    slides_url: str | None = None
 
     @property
     def tz(self) -> ZoneInfo:
@@ -108,6 +109,12 @@ def parse_config(raw: Any) -> Config:
         problems.append(f"`report.hour` must be a whole number from 0 to 23 (got {report_hour!r})")
         report_hour = 9
 
+    slides = _section(raw, "slides", problems)
+    slides_url = slides.get("url") or None
+    if slides_url is not None and (not isinstance(slides_url, str) or not slides_url.startswith("https://")):
+        problems.append(f"`slides.url` must start with https:// (got {slides_url!r})")
+        slides_url = None
+
     if problems:
         raise ConfigError(problems)
 
@@ -119,6 +126,7 @@ def parse_config(raw: Any) -> Config:
         tone=tone,
         visibility=visibility,
         report_hour=report_hour,
+        slides_url=slides_url.rstrip("/") + "/" if slides_url else None,
     )
 
 

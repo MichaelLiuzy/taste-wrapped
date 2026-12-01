@@ -22,6 +22,7 @@ from taste_wrapped.letterboxd import LetterboxdError, fetch_diary
 from taste_wrapped.listenbrainz import ListenBrainzError, fetch_range
 from taste_wrapped.months import Month, now_utc
 from taste_wrapped.report import render_email
+from taste_wrapped.slides import build_site
 from taste_wrapped.stats import compute_month
 from taste_wrapped.store import films_path, listens_path, merge_jsonl, report_dir, stats_path, write_json
 
@@ -146,6 +147,18 @@ def _report(args: argparse.Namespace) -> int:
     return 0
 
 
+def _slides(args: argparse.Namespace) -> int:
+    cfg = _load(args)
+    if cfg is None:
+        return 1
+    password = os.environ.get("SLIDES_PASSWORD", "").strip() or None
+    months = [str(Month.parse(m)) for m in args.month] if args.month else None
+    written = build_site(Path(args.root), Path(args.out), cfg.language, password, months)
+    lock = "password-protected" if password else "no password"
+    print(f"slides: {len(written)} month(s) written to {args.out} ({lock})")
+    return 0
+
+
 def _due(args: argparse.Namespace) -> int:
     """Print last month (YYYY-MM) if its report should go out now, else print nothing.
 
@@ -191,6 +204,11 @@ def build_parser() -> argparse.ArgumentParser:
         p = sub.add_parser(name, help=f"{text} (default: last month)")
         p.add_argument("--month", help="YYYY-MM (default: last month in your time zone)")
         p.set_defaults(func=func)
+
+    p = sub.add_parser("slides", help="build the swipeable slide pages into a folder for Pages (password from env SLIDES_PASSWORD)")
+    p.add_argument("--out", default="_site", help="output folder (default: %(default)s)")
+    p.add_argument("--month", action="append", help="YYYY-MM to build; repeatable (default: every month with stats)")
+    p.set_defaults(func=_slides)
 
     p = sub.add_parser("due", help="print last month if its report is due now")
     p.add_argument("--force", action="store_true", help="print last month even if not due (manual runs)")

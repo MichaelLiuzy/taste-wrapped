@@ -110,7 +110,7 @@ def test_report_workflow_only_hands_off_data():
 
 def test_workflows_install_current_version():
     from taste_wrapped import __version__
-    for name in ("collect.yml", "report.yml"):
+    for name in ("collect.yml", "report.yml", "pages.yml"):
         assert f"TASTE_WRAPPED_REF: v{__version__}" in (ROOT / ".github/workflows" / name).read_text(encoding="utf-8")
 
 

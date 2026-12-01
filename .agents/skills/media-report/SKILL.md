@@ -11,7 +11,7 @@ description: 月度影音报告（taste-wrapped）。每月写月报并用 Gmail
 
 | 路径 | 是什么 | 你能不能改 |
 | --- | --- | --- |
-| `config.yaml` | 用户配置：`language`（zh/en）、`tone`（mild/default/sharp，旧仓库里可能还叫 `roast_level`）、`timezone`、`report.hour` | 只在用户要求时改 |
+| `config.yaml` | 用户配置：`language`（zh/en）、`tone`（mild/default/sharp，旧仓库里可能还叫 `roast_level`）、`timezone`、`report.hour`、`slides.url`（幻灯片网址） | 只在用户要求时改 |
 | `persona.md` | 写作风格：语气、能观察什么、绝不碰什么 | 用户要求时改 |
 | `reports/YYYY-MM/facts.md` | **事实清单**，代码算好的数字。月报里的数字只能来自这里 | 不改 |
 | `reports/YYYY-MM/email.md` | 代码生成的模板版报告，兜底用 | 不改 |
@@ -19,6 +19,7 @@ description: 月度影音报告（taste-wrapped）。每月写月报并用 Gmail
 | `data/stats/YYYY-MM.json` | 完整统计 JSON | 不改 |
 | `data/listens/`、`data/films/`、`data/tmdb/` | 原始记录，每月一个文件 | 不改 |
 | `.claude/skills/media-report/email-template.html` | 邮件 HTML 骨架 | 不改 |
+| `.github/workflows/pages.yml` | 用统计和 `roast.md` 生成手机幻灯片并部署；`roast.md` 一推上去就自动重新生成 | 不改 |
 
 ## 铁律
 
@@ -73,6 +74,7 @@ description: 月度影音报告（taste-wrapped）。每月写月报并用 Gmail
    - 标题：中文 `🎧🎬 你的 2026 年 11 月影音月报`，英文 `🎧🎬 Your November 2026 in music and film`。
    - `htmlBody`：读 `email-template.html`，把月报正文转成 HTML 填进去（标题、称号、各部分的 `<h2>`、段落 `<p>`、列表 `<ul><li>`），去掉 frontmatter。样式只用模板里已有的内联样式。
    - `body`：同一份内容的纯文本版，不带任何 Markdown 符号。
+   - **幻灯片链接**：`config.yaml` 里 `slides.url` 不为空时，链接是 `slides.url` 加上 `YYYY-MM/`（比如 `https://xxx.pages.dev/2026-11/`）。HTML 里把模板的 `{{SLIDES}}` 换成模板注释里的按钮写法，纯文本末尾加一行「在手机上翻看幻灯片版：<链接>」（英文：Swipe through the slides: <链接>）。`slides.url` 为空就把 `{{SLIDES}}` 删掉，什么都不加。不用先打开链接检查：第 8 步推上 `roast.md` 后，幻灯片几分钟内会自动换成你写的文字。
    - 发送失败（比如只能存草稿），就改成存草稿，`roast.md` 照样保存，在总结里说「已存成草稿，请到 Gmail 草稿箱点发送」。
 8. **存回仓库**：`sent_at` 填实际发送时间（用户时区），`git add reports/YYYY-MM/roast.md`，提交信息 `roast: YYYY-MM`，推到默认分支。被拒绝的话推到一个新分支，并在总结里说明「月报已发出，但没能存回 main」。
 9. **总结**：两三句话：发了哪几个月、发到哪里、有没有没就位或没发出的。
@@ -84,6 +86,10 @@ description: 月度影音报告（taste-wrapped）。每月写月报并用 Gmail
 1. 读那个月的 `facts.md`、`persona.md`、现有的 `roast.md`。
 2. 按用户这次的要求重写（只影响这一次，不改 `config.yaml`，除非用户说「以后都这样」）。
 3. 照流程一的第 6 到 8 步核对、发送、覆盖 `roast.md`。标题后面加「（重写版）」/「(rewrite)」，frontmatter 里 `tone` 写这次实际用的档位，再加一行 `rewrite_note:` 记下用户的要求。
+
+## 幻灯片
+
+每月的幻灯片由 GitHub 自动生成，不用你做：数据页用 `data/stats/` 里的数字，文字页用 `roast.md`。封面取月报里 `> 本月关键词：` 那一行，「关于听歌」「关于观影」两页取 🎧、🎬 两部分的段落，最后一页取「小结」。所以写月报时保持流程一第 5 步的结构，幻灯片才能拆得对。用户问幻灯片网址时，读 `config.yaml` 的 `slides.url`；没填的话，告诉用户到仓库 Actions 里 pages 工作流的运行记录里找网址，填进 `slides.url`。
 
 ## 流程三：改写作风格
 
