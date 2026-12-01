@@ -1,8 +1,10 @@
 # taste-wrapped
 
-A monthly roast of what you listened to and watched.
+A sharp monthly summary of what you listened to and watched.
 
-每月 1 号，让你自己的 Claude 毒舌点评你上个月听的歌和看的片。
+每月 1 号，你自己的 Claude 给你上个月听的歌和看的片写一份总结。
+
+语气平淡克制，开头就是「以下是你上个月的总结」；不自称毒舌，不用攻击性语言，只做总结和解构。犀利来自总结得准，而不是说得狠。
 
 > 开发中。阶段 0 到 2 已完成：每天抓 ListenBrainz 听歌记录和 Letterboxd 观影日记，每月 1 号算好统计、写出模板版文字报告。完整方案见项目总方案文档。
 
@@ -14,8 +16,8 @@ A monthly roast of what you listened to and watched.
 | --- | --- | --- | --- |
 | 每日抓取 `collect.yml` | GitHub Actions | 每天一次 | 抓新记录，去重后追加进当月文件；有新数据才提交 |
 | 月度统计 `report.yml` | GitHub Actions | 每月 1 号早上（按你的时区） | 补抓一次，算好上月统计，写模板版报告，提交到仓库 |
-| 每月写报告 | 你自己的 Claude（定时任务） | 每月 1 号，统计之后 | 读统计和人设，写毒舌月报，用你连好的 Gmail 发给你，把月报存回仓库 |
-| 重写、调语气、问数据 | 你自己的 Claude（随时对话） | 你想改的时候 | 比如「把 11 月重写一遍，刻薄一点」 |
+| 每月写报告 | 你自己的 Claude（定时任务） | 每月 1 号，统计之后 | 读统计和人设，写月报，用你连好的 Gmail 发给你，把月报存回仓库 |
+| 重写、调语气、问数据 | 你自己的 Claude（随时对话） | 你想改的时候 | 比如「把 11 月重写一遍，语气再冷一点」 |
 
 这样分的好处：
 
@@ -29,7 +31,7 @@ A monthly roast of what you listened to and watched.
 
 - `collect.yml` 每天跑一次 `taste-wrapped collect`：把本月和上月的新听歌记录追加到 `data/listens/YYYY-MM.jsonl`；读 Letterboxd 主页 RSS，把新日记条目按观看日期追加到 `data/films/YYYY-MM.jsonl`；配了 `TMDB_API_KEY` 就补类型、导演、片长、国家，缓存在 `data/tmdb/movies.json`。有新数据才提交。
 - `report.yml` 在月初每小时醒一次，由 `taste-wrapped due` 按 `config.yaml` 的时区判断是不是到了 1 号 `report.hour` 点；到了就补抓一次，写 `data/stats/YYYY-MM.json` 和模板版 `reports/YYYY-MM/email.md`。也可以在 Actions 页手动运行，可指定月份。
-- 数据太少的月份（听歌少于 30 次且观影少于 3 部）算「稀薄月」，报告换成专门的吐槽。
+- 数据太少的月份（听歌少于 30 次且观影少于 3 部）算「稀薄月」，报告换成专门的写法。
 - 两个工作流从本仓库的标签安装核心包（`TASTE_WRAPPED_REF`），在模板仓库本身不运行。
 
 ## 接下来
