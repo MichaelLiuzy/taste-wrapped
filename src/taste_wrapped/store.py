@@ -13,6 +13,10 @@ def listens_path(root: Path, month: Month) -> Path:
     return root / "data" / "listens" / f"{month}.jsonl"
 
 
+def films_path(root: Path, month: Month) -> Path:
+    return root / "data" / "films" / f"{month}.jsonl"
+
+
 def stats_path(root: Path, month: Month) -> Path:
     return root / "data" / "stats" / f"{month}.json"
 

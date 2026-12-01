@@ -8,7 +8,7 @@ from taste_wrapped import cli, listenbrainz
 from taste_wrapped.listenbrainz import ListenBrainzError, fetch_range, normalize
 from taste_wrapped.months import Month
 from taste_wrapped.report import render_email
-from taste_wrapped.stats import compute
+from taste_wrapped.stats import compute_music as compute
 from taste_wrapped.store import merge_jsonl, read_jsonl
 
 SH = ZoneInfo("Asia/Shanghai")
@@ -135,11 +135,13 @@ def test_stats_numbers():
 
 @pytest.mark.parametrize("lang", ["zh", "en"])
 def test_report_quotes_only_stats_numbers(lang):
-    s = compute(_month_listens(), SH, Month(2026, 11), earlier_artists={"Star"})
+    s = {"month": "2026-11", "music": compute(_month_listens(), SH, Month(2026, 11), earlier_artists={"Star"}),
+         "films": None, "thin": False}
     text = render_email(s, lang, "default")
     assert "Hit" in text and "Star" in text and "2026-11-03" in text
     assert "67%" in text  # 4 of 6 plays after midnight
-    empty = render_email(compute([], SH, Month(2026, 11), None), lang, "savage")
+    empty = render_email({"month": "2026-11", "music": compute([], SH, Month(2026, 11), None), "films": None, "thin": True},
+                         lang, "savage")
     assert "ListenBrainz" in empty
 
 
@@ -167,7 +169,7 @@ def test_cli_collect_then_report(repo, monkeypatch, capsys):
 
     assert cli.main(root + ["--now", "2026-12-01T02:00:00+00:00", "report"]) == 0
     stats = json.loads((repo / "data/stats/2026-11.json").read_text(encoding="utf-8"))
-    assert stats["total_listens"] == 30
+    assert stats["music"]["total_listens"] == 30 and stats["films"] is None and not stats["thin"]
     assert "30" in (repo / "reports/2026-11/email.md").read_text(encoding="utf-8")
 
 

@@ -7,6 +7,9 @@ listenbrainz:
   username: ""
 
 # 观影记录：Letterboxd 用户名（主页需设为公开）。不用的话留空。
+# 只能读到写进日记（Diary）的条目；RSS 只保留最近约 50 条，所以每天抓一次累积。
+# 想在报告里看到类型、导演、片长、国家：申请一个 TMDB key，存成仓库 Secret
+# TMDB_API_KEY（v3 API key 或 v4 读取令牌都行）。不配就跳过这些统计。
 letterboxd:
   username: ""
 

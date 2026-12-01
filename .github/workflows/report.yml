@@ -57,6 +57,9 @@ jobs:
 
       - name: Fetch once more
         if: steps.when.outputs.month != ''
+        continue-on-error: true   # a source being down should not stop the report
+        env:
+          TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
         run: taste-wrapped collect --month "${{ steps.when.outputs.month }}"
 
       - name: Write stats and report
