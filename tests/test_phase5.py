@@ -1,6 +1,7 @@
 """Phase 5: swipeable slide pages."""
 
 import json
+import re
 from pathlib import Path
 
 import pytest
@@ -134,3 +135,11 @@ def test_template_files_mention_slides():
     assert not (root / ".github" / "workflows" / "pages.yml").exists()
     skill = (root / ".claude" / "skills" / "media-report" / "SKILL.md").read_text(encoding="utf-8")
     assert "slides.html" in skill and "cloudflare" not in skill.lower()
+
+
+def test_page_still_reads_without_its_stylesheet():
+    # Email apps' attachment previews drop <style> and <script>: colours and bar sizes are inline too.
+    page = render_month(STATS, ROAST, "zh")
+    assert page.count('<section class="slide') == page.count("background-color:#")  or "background-color:#1b1530" in page
+    assert 'style="display:inline-block;vertical-align:middle;height:12px;border-radius:6px;background-color:' in page
+    assert "var(" not in "".join(re.findall(r'style="([^"]*)"', page)).replace("--", "")

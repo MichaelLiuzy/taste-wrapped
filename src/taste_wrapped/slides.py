@@ -224,14 +224,49 @@ def _paragraphs_html(paras: list[list[str]]) -> str:
 
 # --- slides -------------------------------------------------------------------
 
+# The accent of the slide being built; inline styles below read it. Every colour and
+# key size is written inline as well as in the stylesheet, so a slide still reads
+# when a viewer (an email app's attachment preview) drops <style> and <script>.
+_ACCENT = ["#ff8a3d"]
+
+
 def _slide(kind: str, inner: str, extra_class: str = "") -> str:
     bg, accent = THEMES[kind]
+    fg = "#1d1a16" if kind == "words" else "#f5f3ef"
     cls = f"slide {extra_class}".strip()
-    return f'<section class="{cls}" style="--bg:{bg};--accent:{accent}">{inner}</section>'
+    return (f'<section class="{cls}" style="--bg:{bg};--accent:{accent};background-color:{bg};color:{fg};'
+            f'padding:48px 24px 56px;font-family:-apple-system,BlinkMacSystemFont,\'PingFang SC\',\'Microsoft YaHei\',Roboto,Helvetica,Arial,sans-serif">{inner}</section>')
+
+
+def _acc(kind: str) -> str:
+    """Set the accent for the slide about to be built and return it."""
+    _ACCENT[0] = THEMES[kind][1]
+    return _ACCENT[0]
 
 
 def _kicker(text: str) -> str:
-    return f'<div class="kicker">{_esc(text)}</div>'
+    return (f'<div class="kicker" style="color:{_ACCENT[0]};font-size:13px;font-weight:700;letter-spacing:.1em;'
+            f'margin:0 0 14px">{_esc(text)}</div>')
+
+
+def _hero(n: Any, unit: str, count: bool = True, small: bool = False) -> str:
+    size = 64 if small else 88
+    data = f' data-n="{n}"' if count else ""
+    return (f'<div class="hero{" small" if small else ""}" style="margin:0 0 16px"><b class="{"count" if count else ""}"{data} '
+            f'style="color:{_ACCENT[0]};font-size:{size}px;font-weight:900;line-height:1">{_esc(n)}</b> '
+            f'<span style="font-size:18px">{_esc(unit)}</span></div>')
+
+
+def _grid(items: list[tuple[Any, str]]) -> str:
+    cells = "".join(
+        f'<div class="stat" style="background-color:rgba(255,255,255,.08);border-radius:14px;padding:12px 14px;margin:0 0 10px">'
+        f'<b style="display:block;font-size:26px;font-weight:800">{_esc(v)}</b><span style="font-size:13px;opacity:.75">{_esc(lbl)}</span></div>'
+        for v, lbl in items)
+    return f'<div class="grid">{cells}</div>'
+
+
+def _cap(text: str) -> str:
+    return f'<p class="cap" style="font-size:16px;line-height:1.6;margin:10px 0 0">{_esc(text)}</p>'
 
 
 def _bars(rows: list[tuple[str, str, int]], tall: bool = False) -> str:
@@ -240,12 +275,13 @@ def _bars(rows: list[tuple[str, str, int]], tall: bool = False) -> str:
     out = []
     for i, (label, sub, value) in enumerate(rows):
         width = max(4, round(100 * value / top))
-        sub_html = f'<span class="sub">{_esc(sub)}</span>' if sub else ""
+        sub_html = f'<span class="sub" style="display:block;font-size:13px;opacity:.65">{_esc(sub)}</span>' if sub else ""
         out.append(
-            f'<li style="--w:{width}%;--i:{i}"><div class="bar-label"><span class="name">{_esc(label)}</span>{sub_html}</div>'
-            f'<div class="bar"><span></span><b>{_esc(value)}</b></div></li>'
+            f'<li style="--w:{width}%;--i:{i};margin:0 0 14px;list-style:none"><div class="bar-label"><span class="name" style="display:block;font-size:17px;font-weight:700">{_esc(label)}</span>{sub_html}</div>'
+            f'<div class="bar"><span style="display:inline-block;vertical-align:middle;height:12px;border-radius:6px;background-color:{_ACCENT[0]};width:{width * 0.85:.0f}%"></span> '
+            f'<b style="font-size:14px">{_esc(value)}</b></div></li>'
         )
-    return f'<ol class="bars{" tall" if tall else ""}">{"".join(out)}</ol>'
+    return f'<ol class="bars{" tall" if tall else ""}" style="padding:0;margin:0">{"".join(out)}</ol>'
 
 
 def _month_names(month: str, lang: str) -> dict[str, str]:
@@ -264,58 +300,65 @@ def _music_slides(s: dict[str, Any], t: dict[str, str], lang: str) -> list[str]:
         return []
     out = []
     hours = round(s["estimated_minutes"] / 60)
-    stats_grid = "".join(
-        f'<div class="stat"><b>{_esc(v)}</b><span>{_esc(lbl)}</span></div>'
-        for v, lbl in ((s["distinct_artists"], t["artists"]), (s["distinct_tracks"], t["tracks"]),
-                       (hours, t["hours"]), (s["active_days"], t["days"]))
-    )
-    out.append(_slide("music", f'{_kicker("🎧 " + t["music"])}<div class="hero"><b class="count" data-n="{total}">{total}</b>'
-                               f'<span>{_esc(t["plays"])}</span></div><div class="grid">{stats_grid}</div>'))
+    _acc("music")
+    grid = _grid([(s["distinct_artists"], t["artists"]), (s["distinct_tracks"], t["tracks"]),
+                  (hours, t["hours"]), (s["active_days"], t["days"])])
+    out.append(_slide("music", f'{_kicker("🎧 " + t["music"])}{_hero(total, t["plays"])}{grid}'))
 
     if s["top_artists"]:
+        _acc("artists")
         rows = [(a["name"], "", a["plays"]) for a in s["top_artists"]]
         share = str(round(s["top_artist_share"] * 100)) + "%"
-        cap = f'<p class="cap">{_esc(t["share"].format(p=share))}</p>'
+        cap = _cap(t["share"].format(p=share))
         out.append(_slide("artists", f'{_kicker(t["top_artists"])}{_bars(rows)}{cap}'))
     if s["top_tracks"]:
+        _acc("tracks")
         rows = [(x["track"], x["artist"], x["plays"]) for x in s["top_tracks"]]
         out.append(_slide("tracks", f'{_kicker(t["top_tracks"])}{_bars(rows, tall=True)}'))
 
     king = s.get("loop_king")
     if king:
-        out.append(_slide("loop", f'{_kicker("🔁 " + t["loop"])}<p class="cap">{_esc(t["loop_cap"].format(date=_date(king["date"], lang)))}</p>'
-                                  f'<div class="hero"><b class="count" data-n="{king["plays"]}">{king["plays"]}</b><span>{_esc(t["loop_unit"])}</span></div>'
-                                  f'<div class="big-title">{_esc(king["track"])}</div><div class="muted">{_esc(king["artist"])}</div>'))
+        _acc("loop")
+        out.append(_slide("loop", f'{_kicker("🔁 " + t["loop"])}{_cap(t["loop_cap"].format(date=_date(king["date"], lang)))}'
+                                  f'{_hero(king["plays"], t["loop_unit"])}'
+                                  f'<div class="big-title" style="font-size:28px;font-weight:800">{_esc(king["track"])}</div>'
+                                  f'<div class="muted" style="font-size:16px;opacity:.7">{_esc(king["artist"])}</div>'))
 
     hours_arr = s.get("hours") or []
     if any(hours_arr):
+        accent = _acc("clock")
         top = max(hours_arr) or 1
         cols = "".join(
-            f'<div class="col{" peak" if h == s.get("peak_hour") else ""}" style="--h:{max(2, round(100 * n / top))}%;--i:{h}" title="{h}:00 · {n}"></div>'
+            f'<div class="col{" peak" if h == s.get("peak_hour") else ""}" title="{h}:00 · {n}" '
+            f'style="--h:{max(2, round(100 * n / top))}%;--i:{h};display:inline-block;vertical-align:bottom;width:3.3%;margin-right:.8%;'
+            f'height:{max(2, round(200 * n / top))}px;background-color:{accent if h == s.get("peak_hour") else "#5a6478"}"></div>'
             for h, n in enumerate(hours_arr)
         )
-        ticks = "".join(f"<span>{h}</span>" for h in (0, 6, 12, 18, 23))
+        ticks = "".join(f'<span style="display:inline-block;width:23%">{h}</span>' for h in (0, 6, 12, 18)) + "<span>23</span>"
         lines = []
         if s.get("peak_hour") is not None:
             ph = s["peak_hour"]
             lines.append(t["peak"].format(h=ph, h1=(ph + 1) % 24 or 24, n=hours_arr[ph]))
         if s.get("busiest_day"):
             lines.append(t["busiest"].format(date=_date(s["busiest_day"]["date"], lang), n=s["busiest_day"]["plays"]))
-        caps = "".join(f'<p class="cap">{_esc(x)}</p>' for x in lines)
-        out.append(_slide("clock", f'{_kicker("🕘 " + t["clock"])}<div class="clock">{cols}</div><div class="ticks">{ticks}</div>{caps}'))
+        caps = "".join(_cap(x) for x in lines)
+        out.append(_slide("clock", f'{_kicker("🕘 " + t["clock"])}<div class="clock" style="height:200px;white-space:nowrap">{cols}</div>'
+                                   f'<div class="ticks" style="font-size:12px;opacity:.6;margin:6px 0 0">{ticks}</div>{caps}'))
 
     new = s.get("new_artists")
     if new and new.get("count"):
+        _acc("new")
         rows = [(a["name"], "", a["plays"]) for a in new.get("top", [])]
-        out.append(_slide("new", f'{_kicker("✨ " + t["new"])}<div class="hero"><b class="count" data-n="{new["count"]}">{new["count"]}</b>'
-                                 f'<span>{_esc(t["artists"])}</span></div><p class="cap">{_esc(t["new_cap"])}</p>{_bars(rows) if rows else ""}'))
+        out.append(_slide("new", f'{_kicker("✨ " + t["new"])}{_hero(new["count"], t["artists"])}{_cap(t["new_cap"])}{_bars(rows) if rows else ""}'))
     return out
 
 
 def _film_line(f: dict[str, Any], lang: str) -> str:
     name = f"《{f['title']}》" if lang == "zh" else f["title"]
     year = f" ({f['year']})" if f.get("year") else ""
-    return f'<li><span class="name">{_esc(name)}{_esc(year)}</span><span class="sub">{_esc(_date(f["date"], lang)) if f.get("date") else ""}</span></li>'
+    date = _esc(_date(f["date"], lang)) if f.get("date") else ""
+    return (f'<li style="list-style:none;margin:0 0 8px"><span class="name" style="font-size:18px;font-weight:700">{_esc(name)}{_esc(year)}</span> '
+            f'<span class="sub" style="font-size:13px;opacity:.65">{date}</span></li>')
 
 
 def _film_slides(s: dict[str, Any], t: dict[str, str], lang: str) -> list[str]:
@@ -325,40 +368,51 @@ def _film_slides(s: dict[str, Any], t: dict[str, str], lang: str) -> list[str]:
     out = []
     grid_items = [(s["distinct_films"], t["distinct"]),
                   (s["rewatches"], t["rewatch"]), (s["liked"], t["liked"]), (s["reviewed"], t["reviewed"])]
-    grid = "".join(f'<div class="stat"><b>{_esc(v)}</b><span>{_esc(lbl)}</span></div>' for v, lbl in grid_items)
-    out.append(_slide("films", f'{_kicker("🎬 " + t["films"])}<div class="hero"><b class="count" data-n="{total}">{total}</b>'
-                               f'<span>{_esc(t["films_n"])}</span></div><div class="grid">{grid}</div>'))
+    _acc("films")
+    out.append(_slide("films", f'{_kicker("🎬 " + t["films"])}{_hero(total, t["films_n"])}{_grid(grid_items)}'))
 
     dist = s.get("rating_distribution") or {}
     if dist:
+        accent = _acc("ratings")
         persona = PERSONAS[lang].get(s.get("rating_persona") or "", "")
         top = max(dist.values()) or 1
         cols = []
         for i, half in enumerate(range(1, 11)):
             key = f"{half / 2:g}"
             n = dist.get(key, 0)
-            cols.append(f'<div class="rcol" style="--h:{max(2, round(100 * n / top)) if n else 0}%;--i:{i}"><b>{n or ""}</b><span></span><i>{key}</i></div>')
-        head = (f'<div class="hero small"><b>{s["average_rating"]:.2f}</b><span>{_esc(t["avg"])} ★</span></div>'
+            px = round(150 * n / top) if n else 0
+            cols.append(f'<div class="rcol" style="--h:{max(2, round(100 * n / top)) if n else 0}%;--i:{i};display:inline-block;vertical-align:bottom;'
+                        f'width:9%;margin-right:1%;text-align:center"><b style="font-size:13px">{n or ""}</b>'
+                        f'<span style="display:block;height:{px}px;background-color:{accent};border-radius:4px 4px 0 0"></span>'
+                        f'<i style="font-style:normal;font-size:11px;opacity:.6">{key}</i></div>')
+        head = (_hero(f'{s["average_rating"]:.2f}', t["avg"] + " ★", count=False, small=True)
                 if s.get("average_rating") is not None else "")
-        persona_html = f'<div class="pill">{_esc(t["persona"])} · {_esc(persona)}</div>' if persona else ""
-        out.append(_slide("ratings", f'{_kicker("⭐ " + t["dist"].format(n=s["rated"]))}{head}{persona_html}<div class="ratings">{"".join(cols)}</div>'))
+        persona_html = (f'<div class="pill" style="display:inline-block;background-color:{accent};color:#1d1a16;border-radius:999px;'
+                        f'padding:6px 14px;font-weight:700;font-size:15px;margin:0 0 16px">{_esc(t["persona"])} · {_esc(persona)}</div>' if persona else "")
+        out.append(_slide("ratings", f'{_kicker("⭐ " + t["dist"].format(n=s["rated"]))}{head}{persona_html}'
+                                     f'<div class="ratings" style="white-space:nowrap">{"".join(cols)}</div>'))
 
     if s.get("highest"):
+        accent = _acc("extremes")
+        box = "background-color:rgba(255,255,255,.08);border-radius:16px;padding:16px;margin:0 0 12px"
+        head = "font-size:14px;font-weight:700;margin:0 0 8px"
         hi = s["highest"]
-        block = (f'<div class="ext"><div class="ext-head">{_esc(t["high"])} <span class="stars">{_esc(stars(hi[0]["rating"]))}</span></div>'
-                 f'<ul class="films">{"".join(_film_line(f, lang) for f in hi)}</ul></div>')
+        block = (f'<div class="ext" style="{box}"><div class="ext-head" style="{head};color:{accent}">{_esc(t["high"])} <span class="stars">{_esc(stars(hi[0]["rating"]))}</span></div>'
+                 f'<ul class="films" style="padding:0;margin:0">{"".join(_film_line(f, lang) for f in hi)}</ul></div>')
         if s.get("lowest"):
             lo = s["lowest"]
-            block += (f'<div class="ext low"><div class="ext-head">{_esc(t["low"])} <span class="stars">{_esc(stars(lo[0]["rating"]))}</span></div>'
-                      f'<ul class="films">{"".join(_film_line(f, lang) for f in lo)}</ul></div>')
+            block += (f'<div class="ext low" style="{box}"><div class="ext-head" style="{head};color:#c9c9c9">{_esc(t["low"])} <span class="stars">{_esc(stars(lo[0]["rating"]))}</span></div>'
+                      f'<ul class="films" style="padding:0;margin:0">{"".join(_film_line(f, lang) for f in lo)}</ul></div>')
         out.append(_slide("extremes", f'{_kicker("↕ " + t["high"] + " / " + t["low"])}{block}'))
 
     if s.get("decades"):
+        _acc("decades")
         rows = [(k, "", v) for k, v in s["decades"].items()]
         out.append(_slide("decades", f'{_kicker("🗓 " + t["decades"])}{_bars(rows)}'))
 
     tm = s.get("tmdb")
     if tm and (tm.get("top_genres") or tm.get("top_directors")):
+        _acc("tmdb")
         parts = []
         if tm.get("top_genres"):
             parts.append(f'<h3>{_esc(t["genres"])}</h3>' + _bars([(g["name"], "", g["films"]) for g in tm["top_genres"]]))
@@ -376,7 +430,8 @@ def _film_slides(s: dict[str, Any], t: dict[str, str], lang: str) -> list[str]:
 
 
 def _words_slide(title: str, paras: list[list[str]]) -> str:
-    return _slide("words", f'{_kicker(title)}<div class="words fit">{_paragraphs_html(paras)}</div>', "light")
+    _acc("words")
+    return _slide("words", f'{_kicker(title)}<div class="words fit" style="font-size:17px;line-height:1.75">{_paragraphs_html(paras)}</div>', "light")
 
 
 def render_month(stats: dict[str, Any], roast: str | None, lang: str = "zh") -> str:
@@ -391,11 +446,12 @@ def render_month(stats: dict[str, Any], roast: str | None, lang: str = "zh") -> 
 
     slides = []
     keyword = words["keyword"]
-    cover = (f'<div class="kicker">{_esc(t["month"].format(**names))}</div>'
-             f'<h1>{_esc(keyword) if keyword else _esc(t["opening"].format(**names))}</h1>'
-             + (f'<p class="cap">{_esc(t["opening"].format(**names))}</p>' if keyword else "")
-             + (f'<p class="cap">{_esc(t["thin"])}</p>' if stats.get("thin") else "")
-             + f'<div class="swipe">{_esc(t["swipe"])} ↑</div>')
+    _acc("cover")
+    cover = (f'{_kicker(t["month"].format(**names))}'
+             f'<h1 style="font-size:32px;line-height:1.25;font-weight:800;margin:0 0 12px">{_esc(keyword) if keyword else _esc(t["opening"].format(**names))}</h1>'
+             + (_cap(t["opening"].format(**names)) if keyword else "")
+             + (_cap(t["thin"]) if stats.get("thin") else "")
+             + f'<div class="swipe" style="display:none">{_esc(t["swipe"])} ↑</div>')
     slides.append(_slide("cover", cover, "cover"))
 
     if music:
@@ -407,8 +463,9 @@ def render_month(stats: dict[str, Any], roast: str | None, lang: str = "zh") -> 
         if words["films"]:
             slides.append(_words_slide(t["words_films"], words["films"]))
 
+    _acc("end")
     if words["summary"]:
-        end_inner = f'{_kicker(t["end"])}<div class="words fit end-words">{_paragraphs_html(words["summary"])}</div>'
+        end_inner = f'{_kicker(t["end"])}<div class="words fit end-words" style="font-size:22px;line-height:1.6;font-weight:600">{_paragraphs_html(words["summary"])}</div>'
     else:
         parts = []
         if music and music.get("total_listens"):
@@ -416,8 +473,8 @@ def render_month(stats: dict[str, Any], roast: str | None, lang: str = "zh") -> 
         if films and films.get("total_films"):
             parts.append(t["end_films"].format(n=films["total_films"]))
         sep = "，" if lang == "zh" else ", "
-        end_inner = f'{_kicker(t["end"])}<h1>{_esc(t["end_plain"].format(parts=sep.join(parts) or "—", **names))}</h1>'
-    end_inner += f'<p class="note">{_esc(t["note"])}</p>'
+        end_inner = f'{_kicker(t["end"])}<h1 style="font-size:32px;line-height:1.25;font-weight:800;margin:0 0 12px">{_esc(t["end_plain"].format(parts=sep.join(parts) or "—", **names))}</h1>'
+    end_inner += f'<p class="note" style="font-size:11px;line-height:1.5;opacity:.5;margin:24px 0 0">{_esc(t["note"])}</p>'
     slides.append(_slide("end", end_inner, "end"))
 
     return _page(title, lang, "".join(slides), len(slides))
@@ -441,6 +498,7 @@ h3{font-size:14px;color:var(--accent);margin-top:6px}
 .cap{font-size:16px;line-height:1.6;opacity:.85}
 .muted{font-size:16px;opacity:.7}
 .note{position:absolute;left:24px;right:24px;bottom:22px;font-size:11px;line-height:1.5;opacity:.45}
+.js .swipe{display:block!important}
 .swipe{position:absolute;left:0;right:0;bottom:28px;text-align:center;font-size:13px;opacity:.6;animation:bob 1.6s ease-in-out infinite}
 @keyframes bob{50%{transform:translateY(-6px)}}
 .hero{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
@@ -459,18 +517,18 @@ h3{font-size:14px;color:var(--accent);margin-top:6px}
 .bar{display:flex;align-items:center;gap:10px}
 .bar span{display:block;height:12px;border-radius:6px;background:var(--accent);width:var(--w);transition:width .8s cubic-bezier(.2,.8,.2,1) calc(var(--i)*80ms)}
 .bar b{font-size:14px;font-variant-numeric:tabular-nums;opacity:.85}
-.js .slide:not(.on) .bar span{width:0}
+.js .slide:not(.on) .bar span{width:0!important}
 .bars.tall{gap:12px}.bars.tall .bar-label .name{font-size:16px}
 .clock{display:flex;align-items:flex-end;gap:3px;height:42vh;max-height:300px}
 .clock .col{flex:1;height:var(--h);background:rgba(255,255,255,.25);border-radius:3px 3px 0 0;transition:height .7s cubic-bezier(.2,.8,.2,1) calc(var(--i)*25ms)}
 .clock .col.peak{background:var(--accent)}
-.js .slide:not(.on) .clock .col{height:0}
+.js .slide:not(.on) .clock .col{height:0!important}
 .ticks{display:flex;justify-content:space-between;font-size:12px;opacity:.6;margin-top:-10px}
 .pill{align-self:flex-start;background:var(--accent);color:#1d1a16;border-radius:999px;padding:6px 14px;font-weight:700;font-size:15px}
 .ratings{display:flex;align-items:flex-end;gap:5px;height:34vh;max-height:240px}
-.rcol{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%}
+.rcol{flex:1;display:flex!important;flex-direction:column;align-items:center;justify-content:flex-end;height:100%}
 .rcol span{display:block;width:100%;height:var(--h);background:var(--accent);border-radius:4px 4px 0 0;transition:height .7s cubic-bezier(.2,.8,.2,1) calc(var(--i)*50ms)}
-.js .slide:not(.on) .rcol span{height:0}
+.js .slide:not(.on) .rcol span{height:0!important}
 .rcol b{font-size:13px;margin-bottom:4px}
 .rcol i{font-style:normal;font-size:11px;opacity:.6;margin-top:6px}
 .ext{background:rgba(255,255,255,.07);border-radius:16px;padding:16px}
