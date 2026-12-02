@@ -1,29 +1,22 @@
 """Slides: one swipeable, phone-first web page per month.
 
-`build_site` writes `<out>/YYYY-MM/index.html` for every month that has a
-stats file, plus `<out>/index.html` listing them. Every number on a slide is
-read from data/stats/YYYY-MM.json; the words come from the roast your Claude
-saved in reports/YYYY-MM/roast.md, and the slides still work (data only, plain
-captions) before that file exists.
-
-With a password, each page is encrypted (AES-GCM, key from PBKDF2-SHA256) and
-the browser decrypts it after the password is typed, so the hosted files
-reveal nothing without it.
+`write_slides` writes `reports/YYYY-MM/slides.html`: a single self-contained
+file (no network, no external files) that works opened from an email
+attachment, from the repo, or published as a Claude page. Every number on a
+slide is read from data/stats/YYYY-MM.json; the words come from the roast
+your Claude saved in reports/YYYY-MM/roast.md, and the slides still work
+(data only, plain captions) before that file exists.
 """
 
 from __future__ import annotations
 
-import base64
 import html
 import json
-import os
 import re
 from pathlib import Path
 from typing import Any
 
 from taste_wrapped.report import PERSONAS, stars
-
-PBKDF2_ITERATIONS = 250_000
 
 L = {
     "zh": {
@@ -73,12 +66,6 @@ L = {
         "end_music": "{n} 次播放",
         "end_films": "{n} 部电影",
         "thin": "这个月数据不多，所以只有几页。",
-        "archive": "影音月报",
-        "archive_cap": "每月一份，点开看",
-        "pw_title": "这份月报设了密码",
-        "pw_hint": "输入密码查看",
-        "pw_button": "打开",
-        "pw_wrong": "密码不对，再试一次",
         "note": "听歌时长按歌曲长度估算；Spotify 同步到 ListenBrainz 偶尔会漏记。观影只统计 Letterboxd 日记。",
     },
     "en": {
@@ -128,12 +115,6 @@ L = {
         "end_music": "{n} plays",
         "end_films": "{n} films",
         "thin": "Not much data this month, so just a few slides.",
-        "archive": "Monthly reports",
-        "archive_cap": "One per month",
-        "pw_title": "This report has a password",
-        "pw_hint": "Password",
-        "pw_button": "Open",
-        "pw_wrong": "Wrong password, try again",
         "note": "Listening time is estimated from track lengths; Spotify to ListenBrainz sync sometimes misses plays. Films come from the Letterboxd diary only.",
     },
 }
@@ -442,15 +423,6 @@ def render_month(stats: dict[str, Any], roast: str | None, lang: str = "zh") -> 
     return _page(title, lang, "".join(slides), len(slides))
 
 
-def render_index(months: list[str], lang: str = "zh") -> str:
-    lang = lang if lang in L else "zh"
-    t = L[lang]
-    items = "".join(
-        f'<li><a href="{m}/">{_esc(t["month"].format(**_month_names(m, lang)))}</a></li>' for m in sorted(months, reverse=True)
-    )
-    inner = f'{_kicker(t["archive_cap"])}<h1>{_esc(t["archive"])}</h1><ul class="archive">{items}</ul>'
-    return _page(t["archive"], lang, _slide("cover", inner, "cover"), 1)
-
 
 # --- page shell -----------------------------------------------------------------
 
@@ -485,20 +457,20 @@ h3{font-size:14px;color:var(--accent);margin-top:6px}
 .bar-label .name{font-size:17px;font-weight:700;line-height:1.3;overflow-wrap:anywhere}
 .bar-label .sub{font-size:13px;opacity:.65}
 .bar{display:flex;align-items:center;gap:10px}
-.bar span{display:block;height:12px;border-radius:6px;background:var(--accent);width:0;transition:width .8s cubic-bezier(.2,.8,.2,1) calc(var(--i)*80ms)}
+.bar span{display:block;height:12px;border-radius:6px;background:var(--accent);width:var(--w);transition:width .8s cubic-bezier(.2,.8,.2,1) calc(var(--i)*80ms)}
 .bar b{font-size:14px;font-variant-numeric:tabular-nums;opacity:.85}
-.on .bar span{width:var(--w)}
+.js .slide:not(.on) .bar span{width:0}
 .bars.tall{gap:12px}.bars.tall .bar-label .name{font-size:16px}
 .clock{display:flex;align-items:flex-end;gap:3px;height:42vh;max-height:300px}
-.clock .col{flex:1;height:0;background:rgba(255,255,255,.25);border-radius:3px 3px 0 0;transition:height .7s cubic-bezier(.2,.8,.2,1) calc(var(--i)*25ms)}
+.clock .col{flex:1;height:var(--h);background:rgba(255,255,255,.25);border-radius:3px 3px 0 0;transition:height .7s cubic-bezier(.2,.8,.2,1) calc(var(--i)*25ms)}
 .clock .col.peak{background:var(--accent)}
-.on .clock .col{height:var(--h)}
+.js .slide:not(.on) .clock .col{height:0}
 .ticks{display:flex;justify-content:space-between;font-size:12px;opacity:.6;margin-top:-10px}
 .pill{align-self:flex-start;background:var(--accent);color:#1d1a16;border-radius:999px;padding:6px 14px;font-weight:700;font-size:15px}
 .ratings{display:flex;align-items:flex-end;gap:5px;height:34vh;max-height:240px}
 .rcol{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%}
-.rcol span{display:block;width:100%;height:0;background:var(--accent);border-radius:4px 4px 0 0;transition:height .7s cubic-bezier(.2,.8,.2,1) calc(var(--i)*50ms)}
-.on .rcol span{height:var(--h)}
+.rcol span{display:block;width:100%;height:var(--h);background:var(--accent);border-radius:4px 4px 0 0;transition:height .7s cubic-bezier(.2,.8,.2,1) calc(var(--i)*50ms)}
+.js .slide:not(.on) .rcol span{height:0}
 .rcol b{font-size:13px;margin-bottom:4px}
 .rcol i{font-style:normal;font-size:11px;opacity:.6;margin-top:6px}
 .ext{background:rgba(255,255,255,.07);border-radius:16px;padding:16px}
@@ -514,19 +486,13 @@ h3{font-size:14px;color:var(--accent);margin-top:6px}
 .words strong{color:var(--accent)}
 .words ul{padding-left:1.2em}
 .end-words{font-size:22px;line-height:1.6;font-weight:600}
-.archive{list-style:none;display:flex;flex-direction:column;gap:12px}
-.archive a{display:block;color:inherit;text-decoration:none;font-size:20px;font-weight:700;background:rgba(255,255,255,.08);border-radius:14px;padding:16px}
 .progress{position:fixed;top:0;left:50%;transform:translateX(-50%);width:100%;max-width:560px;display:flex;gap:4px;padding:10px 12px;z-index:5;pointer-events:none}
 .progress i{flex:1;height:3px;border-radius:2px;background:rgba(255,255,255,.28)}
 .progress i.done{background:rgba(255,255,255,.9)}
-.slide>*{opacity:0;transform:translateY(14px);transition:opacity .5s ease,transform .5s ease}
-.slide.on>*{opacity:1;transform:none}
+.slide>*{transition:opacity .5s ease,transform .5s ease}
+.js .slide:not(.on)>*{opacity:0;transform:translateY(14px)}
 .slide.on>*:nth-child(2){transition-delay:.08s}.slide.on>*:nth-child(3){transition-delay:.16s}.slide.on>*:nth-child(4){transition-delay:.24s}.slide.on>*:nth-child(5){transition-delay:.32s}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
-.lock{min-height:100vh;min-height:100svh;display:flex;flex-direction:column;justify-content:center;gap:16px;padding:24px;max-width:420px;margin:0 auto}
-.lock input{font-size:18px;padding:14px 16px;border-radius:12px;border:1px solid #444;background:#1c1c1c;color:#f5f3ef}
-.lock button{font-size:17px;font-weight:700;padding:14px;border-radius:12px;border:0;background:#ff8a3d;color:#1d1a16}
-.lock .err{color:#ff8a8a;font-size:14px;min-height:1.2em}
 """
 
 JS = """
@@ -547,25 +513,14 @@ document.addEventListener('keydown',function(e){if(['ArrowDown','PageDown',' ','
 })();
 """
 
-LOCK_JS = """
-(function(){
-var f=document.getElementById('lock'),inp=f.querySelector('input'),err=f.querySelector('.err');
-var data=Uint8Array.from(atob(document.getElementById('payload').textContent.trim()),function(c){return c.charCodeAt(0)});
-var salt=data.slice(0,16),iv=data.slice(16,28),ct=data.slice(28),iter=+f.getAttribute('data-iter');
-function open(pw){var enc=new TextEncoder();return crypto.subtle.importKey('raw',enc.encode(pw),'PBKDF2',false,['deriveKey']).then(function(k){return crypto.subtle.deriveKey({name:'PBKDF2',salt:salt,iterations:iter,hash:'SHA-256'},k,{name:'AES-GCM',length:256},false,['decrypt'])}).then(function(key){return crypto.subtle.decrypt({name:'AES-GCM',iv:iv},key,ct)}).then(function(buf){return new TextDecoder().decode(buf)})}
-function show(htmlText){document.open();document.write(htmlText);document.close()}
-var saved=null;try{saved=sessionStorage.getItem('tw-pw')}catch(e){}
-if(saved){open(saved).then(show,function(){})}
-f.addEventListener('submit',function(e){e.preventDefault();err.textContent='';var pw=inp.value;open(pw).then(function(h){try{sessionStorage.setItem('tw-pw',pw)}catch(e){}show(h)},function(){err.textContent=f.getAttribute('data-wrong')})});
-})();
-"""
 
 
 def _head(title: str, lang: str) -> str:
     return (f'<!doctype html><html lang="{"zh-CN" if lang == "zh" else "en"}"><head><meta charset="utf-8">'
             '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">'
             '<meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#111111">'
-            f'<title>{_esc(title)}</title><style>{CSS}</style></head>')
+            f'<title>{_esc(title)}</title><style>{CSS}</style>'
+            "<script>document.documentElement.className+=' js'</script></head>")
 
 
 def _page(title: str, lang: str, slides_html: str, n: int) -> str:
@@ -573,60 +528,16 @@ def _page(title: str, lang: str, slides_html: str, n: int) -> str:
             f'<script>{JS}</script></body></html>')
 
 
-def encrypt_page(page: str, password: str, lang: str = "zh", salt: bytes | None = None, iv: bytes | None = None) -> str:
-    """Wrap a page in a password prompt; the page itself is only stored encrypted."""
-    from cryptography.hazmat.primitives import hashes
-    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
-    from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
-
-    lang = lang if lang in L else "zh"
-    t = L[lang]
-    salt = salt or os.urandom(16)
-    iv = iv or os.urandom(12)
-    key = PBKDF2HMAC(algorithm=hashes.SHA256(), length=32, salt=salt, iterations=PBKDF2_ITERATIONS).derive(password.encode("utf-8"))
-    blob = salt + iv + AESGCM(key).encrypt(iv, page.encode("utf-8"), None)
-    payload = base64.b64encode(blob).decode("ascii")
-    return (f'{_head(t["pw_title"], lang)}<body>'
-            f'<form class="lock" id="lock" data-iter="{PBKDF2_ITERATIONS}" data-wrong="{_esc(t["pw_wrong"])}">'
-            f'<h1>🔒 {_esc(t["pw_title"])}</h1>'
-            f'<input type="password" autocomplete="current-password" placeholder="{_esc(t["pw_hint"])}" autofocus>'
-            f'<button type="submit">{_esc(t["pw_button"])}</button><div class="err"></div></form>'
-            f'<script id="payload" type="application/octet-stream">{payload}</script>'
-            f'<script>{LOCK_JS}</script></body></html>')
-
-
-def decrypt_page(locked: str, password: str) -> str:
-    """Inverse of encrypt_page (used by tests)."""
-    from cryptography.hazmat.primitives import hashes
-    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
-    from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
-
-    payload = re.search(r'<script id="payload"[^>]*>([^<]+)</script>', locked).group(1)
-    blob = base64.b64decode(payload)
-    salt, iv, ct = blob[:16], blob[16:28], blob[28:]
-    key = PBKDF2HMAC(algorithm=hashes.SHA256(), length=32, salt=salt, iterations=PBKDF2_ITERATIONS).derive(password.encode("utf-8"))
-    return AESGCM(key).decrypt(iv, ct, None).decode("utf-8")
-
-
-def build_site(root: Path, out: Path, lang: str = "zh", password: str | None = None,
-               months: list[str] | None = None) -> list[str]:
-    """Write <out>/YYYY-MM/index.html for each month with stats, and <out>/index.html.
-
-    Returns the months written.
-    """
-    stats_dir = root / "data" / "stats"
-    available = sorted(p.stem for p in stats_dir.glob("*.json")) if stats_dir.is_dir() else []
-    chosen = [m for m in available if months is None or m in months]
-    out.mkdir(parents=True, exist_ok=True)
-
-    def write(path: Path, page: str) -> None:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(encrypt_page(page, password, lang) if password else page, encoding="utf-8")
-
-    for month in chosen:
-        stats = json.loads((stats_dir / f"{month}.json").read_text(encoding="utf-8"))
-        roast_path = root / "reports" / month / "roast.md"
-        roast = roast_path.read_text(encoding="utf-8") if roast_path.is_file() else None
-        write(out / month / "index.html", render_month(stats, roast, lang))
-    write(out / "index.html", render_index(available, lang))
-    return chosen
+def write_slides(root: Path, month: str, lang: str = "zh") -> Path | None:
+    """Write reports/YYYY-MM/slides.html from the stats and roast.md, if stats exist."""
+    stats_file = root / "data" / "stats" / f"{month}.json"
+    if not stats_file.is_file():
+        return None
+    stats = json.loads(stats_file.read_text(encoding="utf-8"))
+    folder = root / "reports" / month
+    roast_path = folder / "roast.md"
+    roast = roast_path.read_text(encoding="utf-8") if roast_path.is_file() else None
+    folder.mkdir(parents=True, exist_ok=True)
+    out = folder / "slides.html"
+    out.write_text(render_month(stats, roast, lang), encoding="utf-8")
+    return out

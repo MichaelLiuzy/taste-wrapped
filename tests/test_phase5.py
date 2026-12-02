@@ -6,8 +6,7 @@ from pathlib import Path
 import pytest
 
 from taste_wrapped import cli
-from taste_wrapped.config import ConfigError, parse_config
-from taste_wrapped.slides import build_site, decrypt_page, parse_roast, render_month
+from taste_wrapped.slides import parse_roast, render_month, write_slides
 
 STATS = {
     "month": "2026-11",
@@ -96,39 +95,42 @@ def test_render_english_and_music_only():
     assert "November 2026" in page and "Watching" not in page
 
 
-def test_site_with_password_is_encrypted(tmp_path):
+def test_write_slides_uses_roast_when_present(tmp_path):
+    assert write_slides(tmp_path, "2026-11") is None
     (tmp_path / "data" / "stats").mkdir(parents=True)
     (tmp_path / "data" / "stats" / "2026-11.json").write_text(json.dumps(STATS), encoding="utf-8")
-    (tmp_path / "reports" / "2026-11").mkdir(parents=True)
-    (tmp_path / "reports" / "2026-11" / "roast.md").write_text(ROAST, encoding="utf-8")
-    out = tmp_path / "_site"
-    assert build_site(tmp_path, out, "zh", "s3cret") == ["2026-11"]
-    locked = (out / "2026-11" / "index.html").read_text(encoding="utf-8")
-    assert "Radiohead" not in locked and "412" not in locked
-    assert "23 点以后的 Radiohead" in decrypt_page(locked, "s3cret")
-    with pytest.raises(Exception):
-        decrypt_page(locked, "wrong")
-    assert "2026-11/" in decrypt_page((out / "index.html").read_text(encoding="utf-8"), "s3cret")
+    out = write_slides(tmp_path, "2026-11")
+    assert out == tmp_path / "reports" / "2026-11" / "slides.html"
+    assert "关于听歌" not in out.read_text(encoding="utf-8")
+    (out.parent / "roast.md").write_text(ROAST, encoding="utf-8")
+    write_slides(tmp_path, "2026-11")
+    page = out.read_text(encoding="utf-8")
+    assert "关于听歌" in page and "23 点以后的 Radiohead" in page
 
 
-def test_cli_slides(tmp_path, monkeypatch):
+def test_page_is_self_contained_and_readable_without_js():
+    page = render_month(STATS, ROAST, "zh")
+    assert "http://" not in page and "https://" not in page and " src=" not in page
+    # hidden-until-shown states only apply once the inline script adds .js
+    assert ".js .slide:not(.on)>*{opacity:0" in page and "className+=' js'" in page
+
+
+def test_cli_slides_and_report(tmp_path):
     (tmp_path / "config.yaml").write_text("letterboxd:\n  username: x\ntimezone: UTC\n", encoding="utf-8")
     (tmp_path / "data" / "stats").mkdir(parents=True)
     (tmp_path / "data" / "stats" / "2026-11.json").write_text(json.dumps(STATS), encoding="utf-8")
-    monkeypatch.delenv("SLIDES_PASSWORD", raising=False)
-    assert cli.main(["--root", str(tmp_path), "slides", "--out", str(tmp_path / "s")]) == 0
-    assert "Radiohead" in (tmp_path / "s" / "2026-11" / "index.html").read_text(encoding="utf-8")
+    assert cli.main(["--root", str(tmp_path), "slides", "--month", "2026-11"]) == 0
+    assert "Radiohead" in (tmp_path / "reports" / "2026-11" / "slides.html").read_text(encoding="utf-8")
+    assert cli.main(["--root", str(tmp_path), "slides", "--month", "2026-10"]) == 1
+    assert cli.main(["--root", str(tmp_path), "slides", "--all"]) == 0
+    assert cli.main(["--root", str(tmp_path), "report", "--month", "2026-10"]) == 0
+    assert (tmp_path / "reports" / "2026-10" / "slides.html").is_file()
 
-
-def test_slides_url_config():
-    base = {"letterboxd": {"username": "x"}, "timezone": "UTC"}
-    assert parse_config(base).slides_url is None
-    assert parse_config(dict(base, slides={"url": "https://me.pages.dev"})).slides_url == "https://me.pages.dev/"
-    with pytest.raises(ConfigError):
-        parse_config(dict(base, slides={"url": "me.pages.dev"}))
 
 
 def test_template_files_mention_slides():
     root = Path(__file__).resolve().parents[1]
-    assert (root / ".github" / "workflows" / "pages.yml").is_file()
-    assert "slides:" in (root / "config.yaml").read_text(encoding="utf-8")
+    assert (root / ".github" / "workflows" / "slides.yml").is_file()
+    assert not (root / ".github" / "workflows" / "pages.yml").exists()
+    skill = (root / ".claude" / "skills" / "media-report" / "SKILL.md").read_text(encoding="utf-8")
+    assert "slides.html" in skill and "cloudflare" not in skill.lower()

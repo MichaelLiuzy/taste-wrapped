@@ -24,19 +24,9 @@ language: zh
 # 也可以随时跟 Claude 说「这个月犀利一点」，只影响那一次。
 tone: default
 
-# 仓库是公开还是私有：public 或 private。决定幻灯片部署到哪里：
-# 公开仓库用 GitHub Pages；私有仓库用 Cloudflare Pages（免费账号的私有仓库开不了
-# GitHub Pages）。私有仓库还需要在 Claude 里连接 GitHub，Claude 才读得到数据。
+# 仓库是公开还是私有：public 或 private。
+# 私有仓库需要在 Claude 里连接 GitHub，Claude 才读得到数据。
 visibility: public
-
-# 手机幻灯片：每月一份可以上下滑动翻页的网页。
-# 想加密码：在仓库 Settings → Secrets and variables → Actions 里加一个
-# SLIDES_PASSWORD，所有页面都要输对密码才能看。
-slides:
-  # 幻灯片网址（不带月份），第一次部署好以后填上，比如
-  # https://<用户名>.github.io/<仓库名>/ 或 https://<项目名>.pages.dev/
-  # 填了以后，Claude 会在月报邮件末尾附上这个月的链接（网址/YYYY-MM/）。
-  url: ""
 
 report:
   # 每月 1 号当地几点算好上月统计（0 到 23）。GitHub 定时任务可能延迟几十分钟，

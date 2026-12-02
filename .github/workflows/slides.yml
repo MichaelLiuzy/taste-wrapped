@@ -1,0 +1,48 @@
+# Slides: when your Claude pushes reports/YYYY-MM/roast.md, rebuild that
+# month's reports/YYYY-MM/slides.html so its words match the roast. (Your
+# Claude normally builds it itself before sending; this catches the times it
+# couldn't.) report.yml already writes a data-only slides.html with the stats.
+# Commits only when the file changed.
+name: slides
+
+on:
+  push:
+    paths:
+      - "reports/*/roast.md"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: data-writer
+  cancel-in-progress: false
+
+env:
+  TASTE_WRAPPED_REF: v0.4.0
+
+jobs:
+  slides:
+    # Never run in the template repository itself: it holds no one's data.
+    if: github.repository != 'MichaelLiuzy/taste-wrapped'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install taste-wrapped
+        run: pip install "taste-wrapped @ git+https://github.com/MichaelLiuzy/taste-wrapped@${TASTE_WRAPPED_REF}"
+      - name: Rebuild slides
+        run: taste-wrapped slides --all
+      - name: Commit
+        run: |
+          git add reports
+          if ! git diff --cached --quiet; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+            git commit -m "slides: rebuild"
+            git pull --rebase
+            git push
+          fi
