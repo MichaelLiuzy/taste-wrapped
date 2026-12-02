@@ -1,5 +1,6 @@
 """Phase 5: swipeable slide pages."""
 
+import html
 import json
 import re
 from pathlib import Path
@@ -7,7 +8,13 @@ from pathlib import Path
 import pytest
 
 from taste_wrapped import cli
-from taste_wrapped.slides import parse_roast, render_month, write_slides
+from taste_wrapped.slides import parse_roast, write_slides
+from taste_wrapped.slides import render_month as _render_raw
+
+
+def render_month(*args):
+    # Pages are pure ASCII (non-ASCII as HTML entities); compare against the text a browser shows.
+    return html.unescape(_render_raw(*args))
 
 STATS = {
     "month": "2026-11",
@@ -78,7 +85,8 @@ def test_render_with_roast_uses_its_words_and_escapes_names():
     assert "<strong>412</strong>" in page and "一共 <strong>412</strong> 次，其中" in page
     assert "<li>第一条</li>" in page
     assert "平平无奇的一个月。" in page
-    assert "Björk &amp; &lt;Co&gt;" in page and "<Co>" not in page
+    raw = _render_raw(STATS, ROAST, "zh")
+    assert "Bj&#246;rk &amp; &lt;Co&gt;" in raw and "<Co>" not in raw
     assert 'name="robots" content="noindex' in page
     assert page.count('class="slide') >= 10
 
@@ -105,7 +113,7 @@ def test_write_slides_uses_roast_when_present(tmp_path):
     assert "关于听歌" not in out.read_text(encoding="utf-8")
     (out.parent / "roast.md").write_text(ROAST, encoding="utf-8")
     write_slides(tmp_path, "2026-11")
-    page = out.read_text(encoding="utf-8")
+    page = html.unescape(out.read_text(encoding="utf-8"))
     assert "关于听歌" in page and "23 点以后的 Radiohead" in page
 
 
@@ -143,3 +151,10 @@ def test_page_still_reads_without_its_stylesheet():
     assert page.count('<section class="slide') == page.count("background-color:#")  or "background-color:#1b1530" in page
     assert 'style="display:inline-block;vertical-align:middle;height:12px;border-radius:6px;background-color:' in page
     assert "var(" not in "".join(re.findall(r'style="([^"]*)"', page)).replace("--", "")
+
+
+def test_page_is_pure_ascii():
+    # Email attachments are sometimes re-encoded on the way; entities survive any of them.
+    page = _render_raw(STATS, ROAST, "zh")
+    page.encode("ascii")
+    assert "&#20851;&#20110;&#21548;&#27468;" in page  # 关于听歌

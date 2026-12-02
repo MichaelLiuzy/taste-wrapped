@@ -582,8 +582,12 @@ def _head(title: str, lang: str) -> str:
 
 
 def _page(title: str, lang: str, slides_html: str, n: int) -> str:
-    return (f'{_head(title, lang)}<body><div class="progress"></div><main class="deck">{slides_html}</main>'
+    page = (f'{_head(title, lang)}<body><div class="progress"></div><main class="deck">{slides_html}</main>'
             f'<script>{JS}</script></body></html>')
+    # Pure ASCII: every Chinese character or emoji becomes an HTML entity (&#20013;),
+    # so the page reads the same whatever encoding an email attachment or viewer
+    # assumes. <style> and <script> hold no non-ASCII text, so this is safe there.
+    return page.encode("ascii", "xmlcharrefreplace").decode("ascii")
 
 
 def write_slides(root: Path, month: str, lang: str = "zh") -> Path | None:
