@@ -22,6 +22,7 @@ from taste_wrapped.letterboxd import LetterboxdError, fetch_diary
 from taste_wrapped.listenbrainz import ListenBrainzError, fetch_range
 from taste_wrapped.months import Month, now_utc
 from taste_wrapped.report import render_email
+from taste_wrapped.slides import write_slides
 from taste_wrapped.stats import compute_month
 from taste_wrapped.store import films_path, listens_path, merge_jsonl, report_dir, stats_path, write_json
 
@@ -142,8 +143,30 @@ def _report(args: argparse.Namespace) -> int:
     # the template report kept as a fallback.
     (folder / "facts.md").write_text(render_facts(stats, cfg.language), encoding="utf-8")
     (folder / "email.md").write_text(render_email(stats, cfg.language, cfg.tone), encoding="utf-8")
+    write_slides(root, str(month), cfg.language)  # data only until roast.md exists
     print(folder)
     return 0
+
+
+def _slides(args: argparse.Namespace) -> int:
+    cfg = _load(args)
+    if cfg is None:
+        return 1
+    root = Path(args.root)
+    if args.all:
+        stats_dir = root / "data" / "stats"
+        months = sorted(p.stem for p in stats_dir.glob("*.json")) if stats_dir.is_dir() else []
+    else:
+        months = [str(_target_month(args, cfg))]
+    written = 0
+    for month in months:
+        out = write_slides(root, month, cfg.language)
+        if out is None:
+            print(f"{month}: no stats yet (run `taste-wrapped report --month {month}` first)", file=sys.stderr)
+            continue
+        print(out)
+        written += 1
+    return 0 if written or args.all else 1
 
 
 def _due(args: argparse.Namespace) -> int:
@@ -186,11 +209,16 @@ def build_parser() -> argparse.ArgumentParser:
 
     for name, func, text in (
         ("stats", _stats, "compute data/stats/YYYY-MM.json"),
-        ("report", _report, "write data/stats/YYYY-MM.json, reports/YYYY-MM/facts.md and email.md"),
+        ("report", _report, "write data/stats/YYYY-MM.json, reports/YYYY-MM/facts.md, email.md and slides.html"),
     ):
         p = sub.add_parser(name, help=f"{text} (default: last month)")
         p.add_argument("--month", help="YYYY-MM (default: last month in your time zone)")
         p.set_defaults(func=func)
+
+    p = sub.add_parser("slides", help="write reports/YYYY-MM/slides.html, one self-contained swipeable page (default: last month)")
+    p.add_argument("--month", help="YYYY-MM (default: last month in your time zone)")
+    p.add_argument("--all", action="store_true", help="every month that has stats")
+    p.set_defaults(func=_slides)
 
     p = sub.add_parser("due", help="print last month if its report is due now")
     p.add_argument("--force", action="store_true", help="print last month even if not due (manual runs)")

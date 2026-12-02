@@ -3,6 +3,7 @@
   - {{TITLE}}：月报标题，比如「2026 年 11 月影音报告」
   - {{TAGLINE}}：本月称号那一句
   - {{SECTIONS}}：各部分，每部分用下面「一个部分」的写法，按顺序拼起来
+  - {{SLIDES}}：有 Claude 网页链接时放「幻灯片按钮」，没有时放「附件提示」
   - {{FOOTER}}：facts.md「数据说明」里的几句话，合成一段
   只用这里已有的内联样式（邮箱会丢掉 <style> 和外部样式），不要加图片和脚本。
   这段注释不要放进邮件。
@@ -13,12 +14,19 @@
   <ul style="margin:0 0 12px;padding-left:20px;font-size:15px;line-height:1.75;color:#222222;">
     <li style="margin:0 0 4px;">列表项</li>
   </ul>
+
+  幻灯片按钮（链接换成这个月的 Claude 网页；附件提示那句放在按钮下面）：
+  <p style="margin:28px 0 0;text-align:center;"><a href="https://claude.ai/artifact/xxxx" style="display:inline-block;padding:12px 22px;background:#ff7a1a;color:#ffffff;border-radius:999px;font-size:15px;font-weight:700;text-decoration:none;">在手机上翻看幻灯片 →</a></p>
+
+  附件提示：
+  <p style="margin:12px 0 0;text-align:center;font-size:13px;line-height:1.6;color:#888888;">附件里也有一份幻灯片，用浏览器打开就能翻看。</p>
 -->
 <div style="background:#f4f1ec;padding:24px 12px;font-family:-apple-system,BlinkMacSystemFont,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
   <div style="max-width:600px;margin:0 auto;background:#ffffff;border-radius:12px;padding:32px 28px;">
     <h1 style="margin:0 0 8px;font-size:24px;line-height:1.35;color:#111111;">{{TITLE}}</h1>
     <p style="margin:0 0 8px;padding:12px 16px;background:#fff4e5;border-left:4px solid #ff7a1a;border-radius:6px;font-size:16px;line-height:1.6;color:#4a2b0f;">{{TAGLINE}}</p>
     {{SECTIONS}}
+    {{SLIDES}}
     <p style="margin:32px 0 0;padding-top:16px;border-top:1px solid #eeeeee;font-size:12px;line-height:1.6;color:#888888;">{{FOOTER}}</p>
   </div>
 </div>

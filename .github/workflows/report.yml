@@ -2,6 +2,8 @@
 #   data/stats/YYYY-MM.json   all statistics
 #   reports/YYYY-MM/facts.md  the fact sheet your Claude writes the roast from
 #   reports/YYYY-MM/email.md  a template report, kept as a fallback
+#   reports/YYYY-MM/slides.html  swipeable phone slides (data only until
+#                                your Claude adds roast.md)
 # Nothing is sent from here: your own Claude's monthly scheduled task reads
 # these files, writes the roast, emails it with Gmail and saves roast.md.
 #
@@ -28,7 +30,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  TASTE_WRAPPED_REF: v0.3.0
+  TASTE_WRAPPED_REF: v0.4.0
 
 jobs:
   report:

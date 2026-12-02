@@ -24,7 +24,7 @@ language: zh
 # 也可以随时跟 Claude 说「这个月犀利一点」，只影响那一次。
 tone: default
 
-# 仓库是公开还是私有：public 或 private。决定幻灯片部署到哪里；
+# 仓库是公开还是私有：public 或 private。
 # 私有仓库需要在 Claude 里连接 GitHub，Claude 才读得到数据。
 visibility: public
 
