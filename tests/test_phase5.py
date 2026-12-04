@@ -73,10 +73,70 @@ tone: default
 def test_parse_roast_splits_sections():
     r = parse_roast(ROAST)
     assert r["keyword"] == "23 点以后的 Radiohead"
-    assert r["music"][0] == ["一共 **412** 次，", "其中 Radiohead 占 29%。"]
-    assert r["music"][1] == ["- 第一条", "- 第二条"]
-    assert r["films"] == [["看了 3 部。"]]
-    assert r["summary"] == [["平平无奇的一个月。"]]
+    assert r["music"][0] == {"title": None, "lines": ["一共 **412** 次，", "其中 Radiohead 占 29%。"]}
+    assert r["music"][1] == {"title": None, "lines": ["- 第一条", "- 第二条"]}
+    assert r["films"] == [{"title": None, "lines": ["看了 3 部。"]}]
+    assert r["summary"] == [{"title": None, "lines": ["平平无奇的一个月。"]}]
+    assert r["summary_title"] == "小结"
+
+
+DEEP = """# 2026 年 11 月影音报告
+
+> 本月关键词：圣诞歌和恐怖片
+
+## 🎧 听歌
+
+### 听歌习惯
+
+第一段习惯。
+
+第二段习惯。
+
+### 曲风
+
+曲风一段。
+
+- 列表一
+
+- 列表二
+
+### 语言和文化
+
+文化一段。
+
+## 🎬 观影
+
+### 风格
+
+风格一段。
+
+## 🪞 你是谁
+
+画像第一段。
+
+画像第二段。
+"""
+
+
+def test_parse_roast_keeps_sub_headings_and_paragraphs():
+    r = parse_roast(DEEP)
+    assert [p["title"] for p in r["music"]] == ["听歌习惯", "听歌习惯", "曲风", "曲风", "语言和文化"]
+    assert r["music"][3]["lines"] == ["- 列表一", "- 列表二"]
+    assert r["films"] == [{"title": "风格", "lines": ["风格一段。"]}]
+    assert r["summary_title"] == "🪞 你是谁"
+    assert len(r["summary"]) == 2
+
+
+def test_every_paragraph_gets_its_own_slide():
+    page = render_month(STATS, DEEP, "zh")
+    without = render_month(STATS, None, "zh")
+    # 5 music paragraphs + 1 film paragraph + 2 summary paragraphs replace the one plain ending
+    assert page.count('<section class="slide') == without.count('<section class="slide') + 5 + 1 + 2 - 1
+    assert "关于听歌 · 曲风" in page and "关于观影 · 风格" in page
+    assert page.count(">你是谁<") == 2 and "画像第二段。" in page
+    # the data note sits on the last slide only
+    assert page.count('class="note"') == 1
+    assert page.index('class="note"') > page.index("画像第二段。")
 
 
 def test_render_with_roast_uses_its_words_and_escapes_names():

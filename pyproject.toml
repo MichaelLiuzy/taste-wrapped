@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "taste-wrapped"
-version = "0.4.1"
+version = "0.5.0"
 description = "A monthly roast of what you listened to and watched."
 readme = "README.md"
 license = "MIT"
