@@ -124,6 +124,8 @@ def test_stats_numbers():
     assert s["total_listens"] == 6
     assert s["top_artists"][0] == {"name": "Star", "plays": 5}
     assert s["top_tracks"][0] == {"track": "Hit", "artist": "Star", "plays": 4}
+    assert s["artist_list"] == [{"name": "Star", "plays": 5}, {"name": "Newbie", "plays": 1}]
+    assert s["track_list"][0] == s["top_tracks"][0] and len(s["track_list"]) == s["distinct_tracks"]
     assert s["loop_king"] == {"track": "Hit", "artist": "Star", "date": "2026-11-03", "plays": 4}
     assert s["hours"][1] == 4 and s["hours"][23] == 1 and s["peak_hour"] == 1
     assert s["time_of_day"]["late_night"] == 4

@@ -157,28 +157,38 @@ def _inline(text: str) -> str:
 # --- roast.md -----------------------------------------------------------------
 
 def parse_roast(text: str) -> dict[str, Any]:
-    """Split a roast into keyword line, music, films and closing paragraphs.
+    """Split a roast into the keyword line and the paragraphs of each part.
 
-    Sections are found by their emoji headings (🎧 / 🎬); any other `##`
-    section counts as the closing summary. Each paragraph is a list of lines
-    (a list block stays one paragraph).
+    Parts are found by their `##` emoji headings (🎧 music, 🎬 films); any
+    other `##` part is the closing summary, whose heading is kept as
+    `summary_title`. Each part is a list of paragraphs, each paragraph a dict
+    with `title` (the `###` sub-heading it sits under, or None) and `lines`.
+    A list block stays one paragraph. Every paragraph becomes its own slide.
     """
     body = re.sub(r"\A---\n.*?\n---\n", "", text, flags=re.S)
-    result: dict[str, Any] = {"keyword": None, "music": [], "films": [], "summary": []}
+    result: dict[str, Any] = {"keyword": None, "music": [], "films": [], "summary": [], "summary_title": None}
     section = None
+    sub: str | None = None
     para: list[str] = []
 
     def flush() -> None:
         if para and section:
-            result[section].append(list(para))
+            result[section].append({"title": sub, "lines": list(para)})
         para.clear()
 
     for raw in body.splitlines():
         line = raw.strip()
+        if line.startswith("### "):
+            flush()
+            sub = line[4:].strip() or None
+            continue
         if line.startswith("## "):
             flush()
-            heading = line[3:]
+            heading = line[3:].strip()
+            sub = None
             section = "music" if "🎧" in heading else "films" if "🎬" in heading else "summary"
+            if section == "summary":
+                result["summary_title"] = heading
             continue
         if line.startswith("# ") or line.startswith("<sub"):
             flush()
@@ -191,8 +201,13 @@ def parse_roast(text: str) -> dict[str, Any]:
                 result["keyword"] = quote
             continue
         if not line:
-            flush()
+            # A list stays one paragraph even with blank lines between its items.
+            continue_list = para and LIST_MARK.match(para[-1])
+            if not continue_list:
+                flush()
             continue
+        if para and LIST_MARK.match(para[-1]) and not LIST_MARK.match(line):
+            flush()
         if section:
             para.append(line)
     flush()
@@ -429,9 +444,22 @@ def _film_slides(s: dict[str, Any], t: dict[str, str], lang: str) -> list[str]:
     return out
 
 
-def _words_slide(title: str, paras: list[list[str]]) -> str:
+def _words_slide(title: str, para: dict[str, Any]) -> str:
     _acc("words")
-    return _slide("words", f'{_kicker(title)}<div class="words fit" style="font-size:17px;line-height:1.75">{_paragraphs_html(paras)}</div>', "light")
+    kicker = f'{title} · {para["title"]}' if para.get("title") else title
+    return _slide("words", f'{_kicker(kicker)}<div class="words fit" style="font-size:20px;line-height:1.75">'
+                           f'{_paragraphs_html([para["lines"]])}</div>', "light")
+
+
+def _end_slide(title: str, para: dict[str, Any] | None, inner: str = "", note: str = "") -> str:
+    _acc("end")
+    if para is not None:
+        kicker = f'{title} · {para["title"]}' if para.get("title") else title
+        inner = (f'{_kicker(kicker)}<div class="words fit end-words" style="font-size:22px;line-height:1.6;font-weight:600">'
+                 f'{_paragraphs_html([para["lines"]])}</div>')
+    if note:
+        inner += f'<p class="note" style="font-size:11px;line-height:1.5;opacity:.5;margin:24px 0 0">{_esc(note)}</p>'
+    return _slide("end", inner, "end")
 
 
 def render_month(stats: dict[str, Any], roast: str | None, lang: str = "zh") -> str:
@@ -441,7 +469,7 @@ def render_month(stats: dict[str, Any], roast: str | None, lang: str = "zh") -> 
     month = stats["month"]
     names = _month_names(month, lang)
     title = t["title"].format(**names)
-    words = parse_roast(roast) if roast else {"keyword": None, "music": [], "films": [], "summary": []}
+    words = parse_roast(roast) if roast else {"keyword": None, "music": [], "films": [], "summary": [], "summary_title": None}
     music, films = stats.get("music"), stats.get("films")
 
     slides = []
@@ -456,16 +484,15 @@ def render_month(stats: dict[str, Any], roast: str | None, lang: str = "zh") -> 
 
     if music:
         slides += _music_slides(music, t, lang)
-        if words["music"]:
-            slides.append(_words_slide(t["words_music"], words["music"]))
+        slides += [_words_slide(t["words_music"], p) for p in words["music"]]
     if films:
         slides += _film_slides(films, t, lang)
-        if words["films"]:
-            slides.append(_words_slide(t["words_films"], words["films"]))
+        slides += [_words_slide(t["words_films"], p) for p in words["films"]]
 
-    _acc("end")
     if words["summary"]:
-        end_inner = f'{_kicker(t["end"])}<div class="words fit end-words" style="font-size:22px;line-height:1.6;font-weight:600">{_paragraphs_html(words["summary"])}</div>'
+        end_title = re.sub(r"^[^\w]+", "", words.get("summary_title") or "") or t["end"]
+        last = len(words["summary"]) - 1
+        slides += [_end_slide(end_title, p, note=t["note"] if i == last else "") for i, p in enumerate(words["summary"])]
     else:
         parts = []
         if music and music.get("total_listens"):
@@ -473,9 +500,10 @@ def render_month(stats: dict[str, Any], roast: str | None, lang: str = "zh") -> 
         if films and films.get("total_films"):
             parts.append(t["end_films"].format(n=films["total_films"]))
         sep = "，" if lang == "zh" else ", "
-        end_inner = f'{_kicker(t["end"])}<h1 style="font-size:32px;line-height:1.25;font-weight:800;margin:0 0 12px">{_esc(t["end_plain"].format(parts=sep.join(parts) or "—", **names))}</h1>'
-    end_inner += f'<p class="note" style="font-size:11px;line-height:1.5;opacity:.5;margin:24px 0 0">{_esc(t["note"])}</p>'
-    slides.append(_slide("end", end_inner, "end"))
+        _acc("end")
+        plain = (f'{_kicker(t["end"])}<h1 style="font-size:32px;line-height:1.25;font-weight:800;margin:0 0 12px">'
+                 f'{_esc(t["end_plain"].format(parts=sep.join(parts) or "—", **names))}</h1>')
+        slides.append(_end_slide(t["end"], None, plain, t["note"]))
 
     return _page(title, lang, "".join(slides), len(slides))
 
@@ -539,7 +567,7 @@ h3{font-size:14px;color:var(--accent);margin-top:6px}
 .films li{display:flex;justify-content:space-between;gap:12px;align-items:baseline}
 .films .name{font-size:18px;font-weight:700;overflow-wrap:anywhere}
 .films .sub{font-size:13px;opacity:.65;white-space:nowrap}
-.words{font-size:18px;line-height:1.75;overflow:hidden}
+.words{font-size:20px;line-height:1.75;overflow:hidden}
 .words p+p,.words ul+p,.words p+ul{margin-top:.8em}
 .words strong{color:var(--accent)}
 .words ul{padding-left:1.2em}

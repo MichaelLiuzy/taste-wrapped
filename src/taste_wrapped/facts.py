@@ -152,8 +152,8 @@ def _films(sh: _Sheet, s: dict[str, Any]) -> None:
 
     tm = s["tmdb"]
     if not tm:
-        sh.fact("没有 TMDB 详情（类型、导演、片长、国家都不要写）",
-                "No TMDB details (do not mention genres, directors, runtime or countries)")
+        sh.fact("没有 TMDB 详情：不要写类型、导演、片长、国家的统计数字；片子的风格、国家和文化背景可以按你对作品的了解来谈",
+                "No TMDB details: do not quote counts of genres, directors, runtime or countries; you may discuss style, country and culture from what you know of the films")
         return
     sh.fact(f"有 TMDB 详情的片：{tm['films_with_details']} 部（下面几项只按这些片算）",
             f"Films with TMDB details: {tm['films_with_details']} (the items below only count these)")
@@ -170,6 +170,45 @@ def _films(sh: _Sheet, s: dict[str, Any]) -> None:
                 "Countries (ISO codes): " + ", ".join(f"{x['code']} {x['films']}" for x in tm["top_countries"]))
 
 
+def _lists(sh: _Sheet, music: dict[str, Any] | None, films: dict[str, Any] | None) -> None:
+    """Full lists, so the writer can judge genres, languages and cultural background."""
+    artists = (music or {}).get("artist_list") or []
+    tracks = (music or {}).get("track_list") or []
+    entries = (films or {}).get("entries") or []
+    if not (artists or tracks or entries):
+        return
+    sh.head("完整清单（用来读懂口味）", "Full lists (for reading the taste)")
+    sh.lines.append(sh.t(
+        "下面是这个月听过的艺人、歌曲和看过的片。用它们判断曲风、语言、年代、国家和文化背景；"
+        "这些判断来自你对作品本身的了解，不来自这份清单。名字和次数照抄，不要自己数「几首是某种曲风」。",
+        "What was played and watched this month. Use it to judge genre, language, era, country and cultural "
+        "background from what you know about the works. Copy names and counts as given; do not count how many fall in a genre yourself.",
+    ))
+    if artists:
+        sh.lines += ["", sh.t(f"艺人（按播放次数，最多 {len(artists)} 位）：", f"Artists (by plays, up to {len(artists)}):")]
+        sep = "、" if sh.zh else ", "
+        sh.lines.append(sep.join(f"{a['name']} {a['plays']}" for a in artists))
+    if tracks:
+        sh.lines += ["", sh.t(f"歌曲（按播放次数，最多 {len(tracks)} 首）：", f"Tracks (by plays, up to {len(tracks)}):")]
+        for x in tracks:
+            sh.lines.append(f"- 《{x['track']}》— {x['artist']}：{x['plays']} 次" if sh.zh
+                            else f"- \"{x['track']}\" by {x['artist']}: {x['plays']}")
+    if entries:
+        sh.lines += ["", sh.t("看过的片（按日期）：", "Films watched (by date):")]
+        for f in entries:
+            year = f" ({f['year']})" if f.get("year") else ""
+            bits = []
+            if f.get("rating") is not None:
+                bits.append(f"{f['rating']:g} 星" if sh.zh else f"{f['rating']:g} stars")
+            if f.get("liked"):
+                bits.append(sh.t("喜欢", "liked"))
+            if f.get("rewatch"):
+                bits.append(sh.t("重看", "rewatch"))
+            extra = ("，" if sh.zh else ", ") + ("，" if sh.zh else ", ").join(bits) if bits else ""
+            name = f"《{f['title']}》{year}" if sh.zh else f"\"{f['title']}\"{year}"
+            sh.lines.append(f"- {f['date']} {name}{extra}")
+
+
 def render_facts(s: dict[str, Any], language: str) -> str:
     zh = language == "zh"
     sh = _Sheet(zh)
@@ -177,8 +216,8 @@ def render_facts(s: dict[str, Any], language: str) -> str:
     y, m = month.split("-")
     sh.lines += [f"# {y} 年 {int(m)} 月事实清单" if zh else f"# Fact sheet for {month}", ""]
     sh.lines.append(sh.t(
-        "写月报时只能用这里出现的数字和名字，不要自己加减乘除，也不要补充这里没有的事实。",
-        "Only quote numbers and names that appear here. Do not compute new numbers or add facts that are not listed.",
+        "写月报时数字和名字只能用这里出现的，不要自己加减乘除。对作品本身的了解（曲风、语言、国家、文化背景）可以用你自己的知识，但只写有把握的。",
+        "Only quote numbers and names that appear here, and do not compute new numbers. What you know about the works themselves (genre, language, country, cultural background) may come from your own knowledge, if you are sure of it.",
     ))
     sh.lines.append("")
     sh.fact(f"月份：{month}（按 {s['timezone']} 时区切分）", f"Month: {month} (cut in the {s['timezone']} time zone)")
@@ -194,6 +233,8 @@ def render_facts(s: dict[str, Any], language: str) -> str:
         _music(sh, music)
     if films is not None:
         _films(sh, films)
+
+    _lists(sh, music, films)
 
     sh.head("数据说明", "About the data")
     if music is not None:

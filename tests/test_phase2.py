@@ -93,6 +93,9 @@ def test_film_stats_and_tmdb():
     assert s["tmdb"]["top_directors"] == [{"name": "Ann", "films": 2}]
     assert s["tmdb"]["runtime_minutes"] == 190
     assert compute_films(films, None)["tmdb"] is None
+    entries = s["entries"]
+    assert len(entries) == 3 and [e["date"] for e in entries] == sorted(e["date"] for e in entries)
+    assert {"title", "year", "rating", "date", "liked", "rewatch"} <= set(entries[0])
 
 
 @pytest.mark.parametrize("ratings, persona", [

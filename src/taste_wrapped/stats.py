@@ -18,6 +18,11 @@ from taste_wrapped.months import Month
 from taste_wrapped.store import earlier_listen_months, films_path, listens_path, read_jsonl
 
 TOP_N = 5
+# Longer lists so the writer can read the month's taste (genres, languages, scenes),
+# not only its top five.
+LIST_ARTISTS = 50
+LIST_TRACKS = 40
+LIST_FILMS = 60
 # ListenBrainz often lacks durations; assume a typical track length for those.
 ASSUMED_TRACK_SECONDS = 210
 # A track needs at least this many plays in one day to be crowned 单曲循环之王.
@@ -86,6 +91,8 @@ def compute_music(listens: list[dict[str, Any]], tz: ZoneInfo, month: Month, ear
         "distinct_tracks": len(tracks),
         "top_artists": [{"name": a, "plays": n} for a, n in _top(artists)],
         "top_tracks": [{"track": t, "artist": a, "plays": n} for (t, a), n in _top(tracks)],
+        "artist_list": [{"name": a, "plays": n} for a, n in _top(artists, LIST_ARTISTS)],
+        "track_list": [{"track": t, "artist": a, "plays": n} for (t, a), n in _top(tracks, LIST_TRACKS)],
         "top_artist_share": round(_top(artists, 1)[0][1] / total, 3) if total else 0,
         "loop_king": loop_king,
         "busiest_day": busiest_day,
@@ -143,6 +150,8 @@ def compute_films(films: list[dict[str, Any]], tmdb_cache: dict[str, Any] | None
         "decades": {},
         "busiest_day": None,
         "tmdb": None,
+        "entries": [dict(_film_ref(f), liked=bool(f.get("liked")), rewatch=bool(f.get("rewatch")))
+                    for f in sorted(films, key=lambda f: f["watched_date"])[:LIST_FILMS]],
     }
     if ratings:
         hi, lo = max(ratings), min(ratings)

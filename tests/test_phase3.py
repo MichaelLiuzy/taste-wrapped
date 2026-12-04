@@ -61,12 +61,29 @@ def test_facts_zh_has_every_number_spelled_out():
     assert "稀薄月" not in text
 
 
+def test_facts_full_lists_for_reading_taste():
+    music = dict(MUSIC, artist_list=[{"name": "Radiohead", "plays": 120}, {"name": "安溥", "plays": 2}],
+                 track_list=[{"track": "Reckoner", "artist": "Radiohead", "plays": 31}])
+    films = dict(FILMS, entries=[{"title": "Yi Yi", "year": 2000, "rating": 5.0, "date": "2026-11-03", "liked": True, "rewatch": False},
+                                 {"title": "Scavengers Reign", "year": 2023, "rating": None, "date": "2026-11-04", "liked": False, "rewatch": True}])
+    text = render_facts(stats(music=music, films=films), "zh")
+    assert "## 完整清单（用来读懂口味）" in text
+    assert "Radiohead 120、安溥 2" in text and "- 《Reckoner》— Radiohead：31 次" in text
+    assert "- 2026-11-03 《Yi Yi》 (2000)，5 星，喜欢" in text
+    assert "- 2026-11-04 《Scavengers Reign》 (2023)，重看" in text
+    assert text.index("完整清单") < text.index("数据说明")
+    en = render_facts(stats(music=music, films=films), "en")
+    assert "Full lists" in en and '- 2026-11-03 "Yi Yi" (2000), 5 stars, liked' in en
+    # old stats files without the lists still render, just without the section
+    assert "完整清单" not in render_facts(stats(), "zh")
+
+
 def test_facts_en_thin_and_missing_sources():
     music = dict(MUSIC, total_listens=0, new_artists=None)
     text = render_facts(stats(music=None, films=dict(FILMS, tmdb=None, rating_persona=None), thin=True), "en")
     assert text.startswith("# Fact sheet for 2026-11")
     assert "thin month" in text and "ListenBrainz is not set up" in text
-    assert "do not mention genres" in text and "no rating persona" in text
+    assert "do not quote counts of genres" in text and "no rating persona" in text
     empty = render_facts(stats(music=music, films=None), "en")
     assert "No listens this month" in empty and "Letterboxd is not set up" in empty
 
