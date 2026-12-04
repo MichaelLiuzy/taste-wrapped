@@ -16,15 +16,16 @@
   </ul>
 
   幻灯片按钮（链接换成这个月的 Claude 网页；附件提示那句放在按钮下面）：
-  <p style="margin:28px 0 0;text-align:center;"><a href="https://claude.ai/artifact/xxxx" style="display:inline-block;padding:12px 22px;background:#ff7a1a;color:#ffffff;border-radius:999px;font-size:15px;font-weight:700;text-decoration:none;">在手机上翻看幻灯片 →</a></p>
+  <p style="margin:28px 0 0;text-align:center;"><a href="https://claude.ai/artifact/xxxx" style="display:inline-block;padding:12px 22px;border:2px solid #ff7a1a;color:#c2410c;border-radius:999px;font-size:16px;font-weight:700;text-decoration:none;">在手机上翻看幻灯片 →</a></p>
+  （按钮不靠背景色：Gmail 会去掉 background，文字颜色要在白底上也看得清。）
 
   附件提示：
   <p style="margin:12px 0 0;text-align:center;font-size:13px;line-height:1.6;color:#888888;">附件里也有一份幻灯片，用浏览器打开就能翻看。</p>
 -->
-<div style="background:#f4f1ec;padding:24px 12px;font-family:-apple-system,BlinkMacSystemFont,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
-  <div style="max-width:600px;margin:0 auto;background:#ffffff;border-radius:12px;padding:32px 28px;">
+<div style="background-color:#f4f1ec;padding:24px 12px;font-family:-apple-system,BlinkMacSystemFont,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
+  <div style="max-width:600px;margin:0 auto;background-color:#ffffff;border-radius:12px;padding:32px 28px;">
     <h1 style="margin:0 0 8px;font-size:24px;line-height:1.35;color:#111111;">{{TITLE}}</h1>
-    <p style="margin:0 0 8px;padding:12px 16px;background:#fff4e5;border-left:4px solid #ff7a1a;border-radius:6px;font-size:16px;line-height:1.6;color:#4a2b0f;">{{TAGLINE}}</p>
+    <p style="margin:0 0 8px;padding:12px 16px;background-color:#fff4e5;border-left:4px solid #ff7a1a;border-radius:6px;font-size:16px;line-height:1.6;color:#4a2b0f;">{{TAGLINE}}</p>
     {{SECTIONS}}
     {{SLIDES}}
     <p style="margin:32px 0 0;padding-top:16px;border-top:1px solid #eeeeee;font-size:12px;line-height:1.6;color:#888888;">{{FOOTER}}</p>
