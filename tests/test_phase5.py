@@ -110,7 +110,7 @@ DEEP = """# 2026 年 11 月影音报告
 
 风格一段。
 
-## 🪞 你是谁
+## 🪞 这个月的你
 
 画像第一段。
 
@@ -123,7 +123,7 @@ def test_parse_roast_keeps_sub_headings_and_paragraphs():
     assert [p["title"] for p in r["music"]] == ["听歌习惯", "听歌习惯", "曲风", "曲风", "语言和文化"]
     assert r["music"][3]["lines"] == ["- 列表一", "- 列表二"]
     assert r["films"] == [{"title": "风格", "lines": ["风格一段。"]}]
-    assert r["summary_title"] == "🪞 你是谁"
+    assert r["summary_title"] == "🪞 这个月的你"
     assert len(r["summary"]) == 2
 
 
@@ -133,7 +133,7 @@ def test_every_paragraph_gets_its_own_slide():
     # 5 music paragraphs + 1 film paragraph + 2 summary paragraphs replace the one plain ending
     assert page.count('<section class="slide') == without.count('<section class="slide') + 5 + 1 + 2 - 1
     assert "关于听歌 · 曲风" in page and "关于观影 · 风格" in page
-    assert page.count(">你是谁<") == 2 and "画像第二段。" in page
+    assert page.count(">这个月的你<") == 2 and "画像第二段。" in page
     # the data note sits on the last slide only
     assert page.count('class="note"') == 1
     assert page.index('class="note"') > page.index("画像第二段。")
